@@ -1,0 +1,58 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+skinparam roundcorner 0
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #34495E
+skinparam classBackgroundColor #F5F8FA
+skinparam classBorderColor #34495E
+skinparam interfaceBackgroundColor #EDF4F7
+skinparam packageBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam sequenceParticipantBackgroundColor #EDF4F7
+skinparam sequenceLifeLineBorderColor #637484
+skinparam sequenceGroupBackgroundColor #FAFBFC
+skinparam sequenceGroupBorderColor #637484
+skinparam NoteBackgroundColor #FFF8E8
+skinparam NoteBorderColor #B4A070
+hide empty members
+hide circle
+
+autonumber
+actor "Test user" as U
+boundary "login:LoginUI" as B
+control "auth:AuthService" as A
+participant "users:UserRepository" as R
+participant "passwords:PasswordVerifier" as P
+U -> B: enter test email + password
+B -> A ++: loginTest(email, password)
+A -> R ++: isAllowlisted(email)
+R --> A --: allowed
+alt not allowlisted
+ A --> B: authentication failure
+else allowlisted
+ A -> R ++: findTestUser(email)
+ R --> A --: test account or absent
+ alt account exists and active
+  A -> P ++: verify(password, storedHash)
+  P --> A --: match / mismatch
+  alt match
+   A --> B: Principal(application roles)
+  else mismatch
+   A --> B: authentication failure
+  end
+ else absent or inactive
+  A --> B: authentication failure
+ end
+end
+deactivate A
+note over B,A
+ Use consistent failure feedback.
+ Allowlisting does not grant teaching/admin roles.
+ Test-account provisioning is a separate open workflow.
+end note
+
+@enduml

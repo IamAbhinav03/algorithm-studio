@@ -1,0 +1,69 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+skinparam roundcorner 0
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #34495E
+skinparam classBackgroundColor #F5F8FA
+skinparam classBorderColor #34495E
+skinparam interfaceBackgroundColor #EDF4F7
+skinparam packageBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam sequenceParticipantBackgroundColor #EDF4F7
+skinparam sequenceLifeLineBorderColor #637484
+skinparam sequenceGroupBackgroundColor #FAFBFC
+skinparam sequenceGroupBorderColor #637484
+skinparam NoteBackgroundColor #FFF8E8
+skinparam NoteBorderColor #B4A070
+hide empty members
+hide circle
+
+autonumber
+actor User
+boundary "browser:LoginUI" as B
+control "auth:AuthService" as A
+participant "google:GoogleOidcAdapter" as O
+actor "Google OIDC provider" as G
+participant "users:UserRepository" as R
+participant "student:StudentEmailPolicy" as SP
+User -> B: choose institutional sign-in
+B -> A ++: startSso()
+A -> O ++: beginLogin()
+O --> A --: Redirect(state, nonce)
+A --> B --: Redirect
+B -> G: authorization request
+G --> B: authorization response
+B -> A ++: completeSso(callback)
+A -> O ++: completeLogin(callback)
+O -> G: exchange code / obtain identity
+G --> O: signed identity token
+O -> O: validate token + correlation + domain
+alt valid institutional identity
+ O --> A: VerifiedIdentity(issuer, subject, email)
+ A -> R ++: findByExternalId(issuer, subject)
+ R --> A --: linked User or absent
+ alt linked active user
+  A --> B: Principal
+ else no application account
+  A -> SP ++: isRecognized(email)
+  SP --> A --: recognized / unrecognized
+  alt recognized student
+   A -> R ++: createStudent(VerifiedIdentity)
+   R --> A --: created User / persistence failure
+   A --> B: student Principal only if creation confirmed
+  else unrecognized address
+   A --> B: administrator provisioning required
+  end
+ end
+else invalid token / wrong domain / denied consent
+ O --> A: authentication failure
+ A --> B: sign-in rejected
+end
+deactivate O
+deactivate A
+note over A,B: Session mechanism / lifetime remain open.
+
+@enduml

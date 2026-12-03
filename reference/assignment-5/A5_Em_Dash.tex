@@ -1,0 +1,489 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[margin=1in,headheight=13pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,microtype}
+\usepackage{graphicx,booktabs,longtable,tabularx,array,xcolor,enumitem,hyperref,fancyhdr,tikz}
+\usepackage{amsmath,amssymb}
+\hypersetup{colorlinks=true,linkcolor=blue!55!black,urlcolor=blue!55!black}
+\setlength{\parskip}{3pt}\setlength{\parindent}{0pt}\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{4pt}
+\setlength{\emergencystretch}{2em}
+\raggedbottom
+\setcounter{tocdepth}{2}
+\usetikzlibrary{positioning,arrows.meta}
+\tikzset{report box/.style={draw,rounded corners=2pt,fill=black!4,
+   align=center,inner sep=5pt,font=\small}, report arrow/.style={-{Stealth},semithick}}
+\pagestyle{fancy}\fancyhf{}\lhead{CS-3810 | Em\_Dash}\rhead{Assignment 5}\cfoot{\thepage}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcommand{\screen}[3]{%
+\begin{minipage}[t]{.465\linewidth}\small
+\setlength{\fboxsep}{4pt}%
+\fbox{\begin{minipage}[t][29mm][t]{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}
+\textbf{#1}\par\hrule\smallskip
+#2\par\vfill
+\hrule\smallskip\footnotesize #3
+\end{minipage}}
+\end{minipage}}
+\newcommand{\screenrow}[2]{\noindent #1\hfill #2\par\smallskip}
+\newcommand{\status}[1]{\textsf{[#1]}}
+\newcommand{\smallurl}[1]{\url{#1}}
+\begin{document}
+\begin{titlepage}
+\centering
+\vspace*{3mm}
+Department of Computer Science\\
+Ashoka University\par
+\vspace{14mm}
+{\large\bfseries Design Practices in Computer Science\par}
+\medskip CS-3810\par
+\vspace{13mm}
+{\Large\bfseries Assignment 5\par}
+\medskip
+{\large Technical Design, Testing and Development Plan\par}
+\vspace{11mm}
+\textbf{Ashoka's Algorithm Visualization and Challenge Platform}\par
+\vspace{11mm}
+Team: Em\_Dash\par
+\medskip
+\begin{tabular}{ll}
+\toprule Team member & Roll number\\\midrule
+Abhinav M Hari & 1020231067\\
+Devansh Srivastava & 1020231237\\\bottomrule
+\end{tabular}
+\vfill
+\textbf{Repository:} \emph{Not yet supplied}\par
+\end{titlepage}
+\tableofcontents\clearpage
+
+\section{Purpose of the Assignment}
+A student can read that a sorting algorithm moves two values and still wonder which ones moved, or why. We want students to try an input, watch each decision and step back when a change goes by too quickly. A practice challenge gives them a way to apply what they saw. This report explains how we plan to build and test those two parts of the platform. Requirement IDs refer to Assignment 4. Implementation, benchmarks and usability sessions are still planned.
+
+\section{Project Identification}
+\begin{tabularx}{\linewidth}{p{0.29\linewidth}Y}\toprule
+Team name & Em\_Dash\\
+Team members & Abhinav M Hari (1020231067); Devansh Srivastava (1020231237)\\
+Assigned project & Ashoka's Algorithm Visualization and Challenge Platform\\
+Assignment 4 submission & A4\_Em\_Dash.pdf (project specification and system analysis)\\
+Repository link & \emph{Not yet supplied}\\
+AI tools used & ChatGPT/Codex for design synthesis, diagram critique, test brainstorming and writing assistance; browser search for official framework documentation. See Section 14.\\
+\bottomrule\end{tabularx}
+
+\section{Azure Deployment Plan}\label{sec:azure}
+A student can pause and replay an algorithm on their own laptop. The browser does that work locally. When they sign in or submit an answer, the browser contacts the server. We plan to host both the React website and the FastAPI server at the same HTTPS address on Azure App Service for Linux. Azure Database for PostgreSQL Flexible Server stores accounts and attempts. A private Azure Blob container holds PDFs.
+
+\begin{figure}[!ht]\centering
+\begin{tikzpicture}[node distance=7mm]
+\node[report box] (web) {Browser\\React and worker};
+\node[report box,right=of web] (app) {Azure App Service\\Web UI and FastAPI};
+\node[report box,above right=2mm and 10mm of app] (db) {PostgreSQL\\Private network};
+\node[report box,below right=2mm and 10mm of app] (blob) {Blob Storage\\Private container};
+\draw[report arrow] (web)--(app);
+\draw[report arrow] (app)--(db); \draw[report arrow] (app)--(blob);
+\end{tikzpicture}
+\caption{Azure runtime. The browser sends authenticated HTTPS requests for persisted work.}
+\end{figure}
+
+\textbf{Setting up Azure.} We start with one app instance. The app connects to PostgreSQL over a private Azure network, uses private DNS to find the database and uses TLS to encrypt the connection. Its database account has only the permissions needed to run the app. Key Vault holds the database and Google OAuth secrets. Azure gives the app its own identity for reading and writing PDFs. The server checks who may read a file before sending it. The live app and its test copy, called staging, use separate data and Google sign-in callback addresses. We store sessions in PostgreSQL so a server restart does not sign everyone out.
+
+\textbf{Putting a new version online.} GitHub Actions runs the automated checks, packages the version and uses a short-lived Azure credential to put it on staging. A process on the private network applies changes to the database structure. We try signing in, exploring a problem, submitting an answer and opening a PDF on staging before moving that same build to the live site. We practise restoring the database and bringing back the previous app version. Database changes must work with both app versions during the release. We watch for slow requests, failed evaluations and storage errors. The Azure region and service tiers depend on the project budget.
+
+\noindent\textbf{Deployment references.}
+\href{https://learn.microsoft.com/en-us/azure/app-service/overview}{App Service},
+\href{https://learn.microsoft.com/en-us/azure/postgresql/network/concepts-networking-private}{PostgreSQL networking},
+\href{https://learn.microsoft.com/en-us/azure/storage/blobs/authorize-access-azure-active-directory}{Blob authorisation}, and
+\href{https://learn.microsoft.com/en-us/azure/app-service/deploy-github-actions}{GitHub Actions deployment}.
+
+\section{Component-Level Architecture and Design}
+\subsection{Component Diagram}
+Figure~\ref{fig:components} shows who does what. A browser worker is a background task that runs the algorithm while the page stays available for clicks and keyboard input. The server saves work such as a challenge submission. PostgreSQL keeps those records and links them to the right user and challenge version. Azure Blob Storage holds the PDF files.
+\begin{figure}[!ht]\centering
+\includegraphics[width=\linewidth]{figures/17-components.png}
+\caption{Logical components and interfaces.}\label{fig:components}
+\end{figure}
+Suppose an instructor publishes a revision while a student is writing an answer. An alert may reach the student in time to refresh. The server checks the version when the answer arrives, because the alert could arrive late or get lost. Several server processes would need a shared way to send those alerts.
+
+\subsection{Module responsibilities and public interfaces}
+\small\begin{longtable}{>{\raggedright\arraybackslash}p{0.142\linewidth}>{\raggedright\arraybackslash}p{0.332\linewidth}>{\raggedright\arraybackslash}p{0.237\linewidth}>{\raggedright\arraybackslash}p{0.190\linewidth}}\toprule
+Module & Proposed public interface; input $\to$ output & Dependencies / called by & Boundary and failure behavior\\\midrule\endhead
+Identity & \texttt{GET /auth/google/start}; \texttt{GET /auth/google/callback}; \texttt{POST /auth/test-login}; verified claims/credentials $\to$ Principal or typed denial & OIDC adapter, StudentEmailPolicy, password verifier, UserRepository; UI & Validate issuer, audience, signature, state/nonce, expiry and verified email. Never link identities on email equality alone.\\
+Access policy & \texttt{authorize(principal, action, resource)} $\to$ allow/deny + reason code & Roles, ownership/version metadata; all protected modules & Deny by default; check server-side on each request, including resource download.\\
+Challenge authoring & \texttt{saveDraft}; \texttt{validateDraft}; \texttt{publish(challengeId, expectedVersion)} $\to$ draft/errors/new immutable version & Template registry, AccessPolicy, PostgreSQL UnitOfWork, RevisionNotifier & Failed validation/transaction leaves old current version unchanged.\\
+Execution and playback & Worker: \texttt{start(config)}; \texttt{cancel(runId)}; \texttt{emit(event)}. UI: \texttt{onBatch}; \texttt{seek(index)}; \texttt{render(state)} & Trusted algorithms, WorkerPort, TraceStore, PlaybackController, structure renderer & Bounded event transport; run/sequence validation; no UI work in algorithm core.\\
+Submission & \texttt{POST /attempts} with version, submissionId, response $\to$ attempt receipt/result status & Attempt repository, current-version policy, backend Evaluator, UnitOfWork & Idempotent transport retry; deliberate retry has new ID. Evaluator policy remains a teaching-team decision.\\
+Profiles and ranking & \texttt{GET /me/attempts}; \texttt{GET /challenges/\allowbreak:id/\allowbreak leaderboard} $\to$ authorized records & Attempt repository, policy-approved score aggregation & Leaderboard endpoint disabled until scoring/ties/privacy policy is approved.\\
+Resources & \texttt{POST /resources}; \texttt{GET /resources/:id/download} & Parent resource policy, object storage, metadata repository & Upload validation and retrieval authorization; partial failure remains retryable and parent is preserved.\\
+Administration & \texttt{POST /role-requests}; \texttt{POST /admin/role-grants}; \texttt{POST /feedback} & Identity, AccessPolicy, RoleRequest/Grant repositories & Only admin grants teaching roles; duplicate-request policy still to confirm.\\
+\bottomrule\end{longtable}\normalsize
+
+\subsection{Design principle and testability}
+The algorithm reports each step through \texttt{EventSink}. The playback code reads those steps and updates the picture. For testing, we can replace the screen with a recorder and see exactly what the algorithm reported. We can also give the player a sequence of known steps and check the result. Test substitutes for the database let us check service decisions on their own.
+
+\section{Technology Stack and Implementation Choices}
+The table lists the software versions we plan to build with. After checking that they work together, we will record the exact versions in lockfiles so both teammates and GitHub Actions install the same dependencies.
+\small\begin{longtable}{>{\raggedright\arraybackslash}p{0.152\linewidth}>{\raggedright\arraybackslash}p{0.228\linewidth}>{\raggedright\arraybackslash}p{0.209\linewidth}>{\raggedright\arraybackslash}p{0.294\linewidth}}\toprule
+Component & Proposed technology/version & Requirement served & Rationale, verification and concern\\\midrule\endhead
+UI & React 19.x; TypeScript 5.x; Vite 7.x & Interactive stateful laptop UI; typed events & Matches A4 selection. Official React, TS and Vite docs exist; confirm Vite/Node compatibility and lock exact versions. Tailwind CSS/shadcn/ui/Lucide as A4 choices; check license and keyboard/contrast behavior of each component.\\
+Browser worker & Web Worker API; typed message protocol & Keep rendering responsive while algorithms execute & Platform API; browser worker support is the deployment assumption. Cancellation and transferable/copy costs need measurement. No arbitrary student code runs.\\
+Core algorithms & TypeScript, separately tested pure modules & Four paradigms, deterministic event generation & Reuse browser language and avoid serialization across runtimes. Avoid floating-point pruning errors: use safe integer/rational representation or conservative comparisons.\\
+API & Python 3.12+; FastAPI 0.1xx; Pydantic 2.x & Authenticated REST contracts and backend evaluation & A4 selects FastAPI. Verify current compatibility and security releases at setup; pin through lockfile. Python numeric types and evaluator resource limits need explicit decisions.\\
+Database & PostgreSQL 17/18; SQL migrations & Relational ownership, versioning, attempts, roles & A4 selects PostgreSQL. Use transactions/unique constraints for publication and idempotency. Hosting, backups and major-version compatibility remain deployment checks.\\
+Auth & Google Workspace OIDC; maintained OIDC client library (select after Python compatibility review) & Institutional login & Provider's OIDC documentation defines authorization-code flow and token checks. Pin maintained library; test issuer/audience/nonce/redirect configuration. Do not accept arbitrary Google users.\\
+Object storage & Azure Blob Storage, private container & Optional PDF bytes; metadata in PostgreSQL & Managed identity authorises access. The API streams authorised downloads.\\
+Tests & pytest; Vitest; Playwright; property/reference tests & Unit, integration, browser and regression checks & Versions selected in implementation; verify runner/browser compatibility and deterministic CI environment. Playwright cannot replace human explanation review.\\
+VCS/build/CI & Git, GitHub Classroom; npm/pnpm and Python lockfile; GitHub Actions (proposed) & Reproducible collaboration and checks & Repository URL not supplied. Commit lockfiles and migrations; CI secrets via environment secret store, never repository. Check course repository/CI constraints first.\\
+Deployment & Azure App Service on Linux & Laptop browser requirement, backend persistence & Staging and production follow Section~\ref{sec:azure}.\\
+\bottomrule\end{longtable}\normalsize
+Official version checks performed 1 Dec 2026: React's official version page reports React 19.3 as latest; FastAPI official release notes show the 0.16x line; PostgreSQL official release information lists major 18; Vite's official blog documents Vite 7. We intentionally specify compatibility families here and require lockfile pinning rather than copying an unstable patch number. References: \href{https://react.dev/versions}{React versions}, \href{https://fastapi.tiangolo.com/release-notes/}{FastAPI release notes}, \href{https://www.postgresql.org/about/news/postgresql-18-released-3142/}{PostgreSQL 18 release}, \href{https://vite.dev/blog/announcing-vite7}{Vite 7 release}, and \href{https://developers.google.com/identity/openid-connect/openid-connect}{Google OpenID Connect}.
+
+\section{Project-Specific Technical Design}
+\setcounter{subsection}{2}
+\subsection{Ashoka's Algorithm Visualization and Challenge Platform}
+\subsubsection{Persistent schema and constraints}
+Each saved record has a unique ID. For example, an attempt points to the published challenge version the student actually saw. A later edit leaves that link intact. We use UUIDs for IDs and \texttt{timestamptz} for timestamps. PostgreSQL columns hold common fields such as owner and status. Validated JSONB holds inputs that vary by problem, such as an array to sort or a graph to search. Database constraints check individual records and their links. Transactions keep related writes together.
+\small\begin{longtable}{>{\raggedright\arraybackslash}p{0.162\linewidth}>{\raggedright\arraybackslash}p{0.541\linewidth}>{\raggedright\arraybackslash}p{0.190\linewidth}}\toprule
+Table & Proposed fields (PK bold; FK arrows; key constraints) & Purpose\\\midrule\endhead
+\texttt{app\_\allowbreak{}user} & \textbf{id UUID}; email CITEXT UNIQUE; display\_name TEXT; auth\_status ENUM; created\_at timestamptz; disabled\_at nullable. Do not store OIDC tokens. & Application identity.\\
+\texttt{external\_\allowbreak{}identity} & \textbf{id}; user\_id $\to$ app\_user; issuer TEXT; subject TEXT; email\_at\_login CITEXT; email\_verified BOOL; created\_at. UNIQUE(issuer,subject). & OIDC identity; never match only on email.\\
+\texttt{test\_\allowbreak{}credential} & \textbf{user\_id} $\to$ app\_user; normalized\_email CITEXT UNIQUE; password\_hash TEXT; allowlisted\_by $\to$ app\_user; enabled BOOL; created\_at. & Admin-provisioned test-only local login. Use modern password hashing library; no plaintext.\\
+\texttt{role}, \texttt{role\_\allowbreak{}grant} & role: \textbf{code TEXT}. grant: \textbf{id}; user\_id; role\_code; granted\_by $\to$ app\_user; granted\_at; revoked\_at nullable. UNIQUE active(user,role) via partial unique index. & Student default; TA/professor/admin privileges are explicit grants.\\
+\texttt{role\_\allowbreak{}request} & \textbf{id}; requester\_id; requested\_role; status ENUM(pending,approved,rejected,cancelled); created\_at; decided\_by; decided\_at; decision\_note. & Student TA request; approval and role grant in one transaction.\\
+\texttt{problem\_\allowbreak{}template} & \textbf{id}; code UNIQUE; paradigm ENUM; input\_schema JSONB; constraints JSONB; objective TEXT; template\_version INT; enabled BOOL. & Trusted definition for the eight A4 demonstrations.\\
+\shortstack[l]{\texttt{algorithm\_}\\\texttt{implementation}} & \textbf{id}; template\_id; name; version; paradigm; implementation\_key; input/output schema JSONB; event\_schema\_version; enabled BOOL; UNIQUE(template,name,version). & Registry key to trusted code; never store uploaded executable.\\
+\texttt{challenge} & \textbf{id}; creator\_id; template\_id; title; status; current\_version\_id nullable; created\_at. & Stable identity. Current version must belong to same challenge (transaction/trigger or service invariant).\\
+\texttt{challenge\_\allowbreak{}draft} & \textbf{id}; challenge\_id; editor\_id; revision INT; problem\_statement; params JSONB; constraints JSONB; objective TEXT; paradigm; draft\_state; updated\_at. & Mutable working version, schema validated against template.\\
+\texttt{challenge\_\allowbreak{}version} & \textbf{id}; challenge\_id; version\_no; template\_version; statement TEXT; params JSONB; constraints JSONB; objective TEXT; paradigm; published\_by; published\_at; UNIQUE(challenge,version\_no). & Immutable snapshot; attempts pin this version.\\
+\texttt{version\_\allowbreak{}algorithm} & \textbf{version\_id}; \textbf{algorithm\_id}; default\_selected BOOL. & Allowed implementations; algorithm must match template/paradigm.\\
+\texttt{input\_\allowbreak{}case} & \textbf{id}; version\_id; kind ENUM(example,public\_test,hidden\_test); ordinal INT; input\_json JSONB; expected\_json JSONB nullable/protected; explanation TEXT; UNIQUE(version,kind,ordinal). & Hidden case fields never enter student API responses.\\
+\texttt{attempt} & \textbf{id}; student\_id; version\_id; submission\_id UUID; submitted\_response JSONB; status ENUM(accepted,evaluating,completed,operational\_failure); created\_at; metric\_schema\_version; metrics\_json JSONB nullable; UNIQUE(student,submission\_id). Metrics contain named counters, elapsed compute milliseconds, event count, metric definitions and timing scope (algorithm-only/instrumented); theoretical complexity is never stored as measured data. & Each deliberate retry gets a new submission ID; measurements stay tied to exact version/run.\\
+\texttt{evaluation\_\allowbreak{}result} & \textbf{attempt\_id}; status ENUM(passed,failed,operational\_failure); passed\_count INT nullable; total\_count INT nullable; score NUMERIC nullable; evaluated\_at; evaluator\_version. CHECK counts nonnegative and passed $\le$ total when present. & Checker/score fields reserved; failed infrastructure is not zero correctness.\\
+\texttt{feedback} & \textbf{id}; attempt\_id; author\_id; body TEXT; created\_at; updated\_at. & Role/resource policy gates reads and writes.\\
+\texttt{resource} & \textbf{id}; uploader\_id; challenge\_version\_id nullable; attempt\_id nullable; object\_key UNIQUE; original\_name; media\_type; byte\_size; sha256; state; created\_at. CHECK exactly one parent is non-null. & Metadata only; object bytes live in private bucket.\\
+\texttt{achievement} / \texttt{user\_\allowbreak{}achievement} & Achievement: \textbf{id}, code, rule\_version, description, enabled. Award: \textbf{id}, user\_id, achievement\_id, awarded\_at, source\_attempt nullable, UNIQUE(user,achievement,rule\_version). & Reserved until award policy is decided.\\
+\bottomrule\end{longtable}\normalsize
+Use restrictive foreign keys for historical attempts/versions; archive or disable rather than cascade-delete user/challenge history. Create B-tree indexes on normalized email, challenge (paradigm/status), version (challenge/version number), attempts (student, created desc) and (version, created desc), resources (parent FKs), grants (user/role), plus unique indexes shown above. Add partial indexes for active grants and published challenges. Indexes on JSON payloads only after query evidence. Migration tests must verify constraints and rollback.
+
+\subsubsection{Problem and algorithm contracts}
+The eight representatives remain those selected in A4: activity selection, fractional knapsack, 0/1 knapsack DP, matrix-chain DP, merge sort, fixed-pivot quicksort, best-first 0/1 knapsack Branch and Bound, and depth-first TSP Branch and Bound. Inputs are validated and bounded before execution. The table gives external contracts; output ordering and ties must be deterministic.
+\small\begin{longtable}{>{\raggedright\arraybackslash}p{0.171\linewidth}>{\raggedright\arraybackslash}p{0.285\linewidth}>{\raggedright\arraybackslash}p{0.228\linewidth}>{\raggedright\arraybackslash}p{0.209\linewidth}}\toprule
+Algorithm & Input $\to$ output & Intermediate state exposed & Preconditions / key check\\\midrule\endhead
+Activity selection & Intervals (start,finish) $\to$ chosen IDs & Sorted order, current finish, accept/reject & $s_i<f_i$; touching endpoints allowed; maximum count not weighted value.\\
+Fractional knapsack & Items (weight,value), capacity $W$ $\to$ fractions/value & Density ordering, remaining capacity, fraction taken & $w_i>0$, $v_i\ge0$, $W\ge0$; not a 0/1 exact solver.\\
+0/1 knapsack DP & Integer weights/values, $W$ $\to$ optimal value/subset & DP cell candidates, chosen predecessor, backtrack & $w_i>0$, integer $W\ge0$; one item at most once.\\
+Matrix-chain DP & $p_0,\ldots,p_m$ $\to$ parenthesization/scalar cost & Interval, split candidates, table updates & Positive dimensions, adjacent matrix compatibility.\\
+Merge sort & Finite sortable array $\to$ stable sorted permutation & Recursive ranges, compare, merge write & Deterministic tie rule: left first on equality.\\
+Quicksort & Finite sortable array $\to$ sorted permutation & Pivot, comparisons, swaps, recursive ranges & Last-element Lomuto proposal; unstable; worst case quadratic.\\
+Knapsack B\&B & 0/1 items, integer $W$ $\to$ optimum & Heap frontier, decision, bound, incumbent, prune reason & Positive weights, nonnegative values; best-first max-heap by upper bound.\\
+TSP B\&B & Complete symmetric cost matrix $\to$ minimum tour & Partial path, visited set, lower bound, incumbent & $n\ge3$, finite nonnegative edges; fixed start; depth-first.\\
+\bottomrule\end{longtable}\normalsize
+For every algorithm, the adapter reports a final domain result plus operation-specific counters. It does not return a score. Invariants and complexity assumptions are recorded in A4 Section 7.3; this assignment adds event schemas, test oracles and runtime boundaries.
+
+\subsubsection{Common execution event and paradigm payloads}
+Proposed TypeScript-like contract (JSON-serializable; schema versioned):
+\begin{verbatim}
+ExecutionEvent = {
+  schemaVersion: 1, runId: UUID, seq: integer, kind: EventKind,
+  target: { structureId: string, itemId?: string, index?: number[] },
+  delta: StateDelta[], explanation: string,
+  metricsDelta?: { comparisons?: int, writes?: int, generatedNodes?: int },
+  payload: ParadigmPayload
+}
+StateDelta = { op: "set"|"insert"|"remove"|"highlight"|"append",
+               path: string[], before?: JSONValue, after?: JSONValue }
+\end{verbatim}
+Think of an event as one entry in a log of what the algorithm did. It might say that two values swapped places. A checkpoint is a saved picture of the whole state at one point, including its counters. The player can build a later picture by opening that checkpoint and applying the steps that follow. A batch with missing or repeated step numbers is rejected before it changes the active run.
+\begin{figure}[ht]\centering\includegraphics[width=0.96\linewidth]{figures/06-execution-contracts.png}\caption{Proposed execution design classes: algorithm contracts, typed state and event sink.}\end{figure}
+\begin{itemize}[leftmargin=*]
+\item \textbf{Dynamic programming:} A \texttt{DPCellUpdate} identifies table, row/column, old/new value, candidates and predecessor. Candidate evaluation and committed cell value are separate events; matrix-chain exposes split index, knapsack exposes include/exclude values.
+\item \textbf{Divide and conquer:} A \texttt{RecursionNode} identifies node, parent, problem range, phase and depth, with separate compare/write events. Merge sort exposes recursive ranges and merge writes; quicksort exposes pivot, partition boundary and child ranges.
+\item \textbf{Greedy:} A \texttt{GreedyDecision} records candidate ID, priority key, feasibility, accepted flag, rejection reason, and resource value before/after. A rejection reason is text as well as a symbolic code.
+\item \textbf{Branch and Bound:} A \texttt{SearchNode} records node and parent IDs, decision, depth, bound, incumbent before decision, status, reason and frontier size. Status is generated, retained, selected, expanded, infeasible, pruned or complete. The UI never derives a prune from rounded display values.
+\end{itemize}
+Sort counters track comparisons and writes. DP counts evaluated cells. Search counts generated, expanded and pruned nodes and bound calculations.
+
+\subsubsection{Branch-and-Bound node selection and records}
+\textbf{Knapsack.} At each fork we decide whether to pack another item. To estimate how valuable the rest of a branch could be, we temporarily let ourselves take fractions of the remaining items. This gives an upper bound $U$ because allowing fractions can only make the best possible packing at least as valuable. A max-heap, a queue that serves the highest priority first, picks the branch with the largest bound. Ties use insertion order and then node ID. An overweight packing is rejected. A branch is pruned when $U\le L$, where $L$ is the value of the best valid packing already found. Each record links to its parent and children and stores the next item, weight, value, bound, best known value, queue status and prune reason. The decision uses safe arithmetic before any number is rounded for display.
+
+\textbf{Travelling salesperson (TSP).} Starting from a fixed city, follow one route as far as possible before trying another. Try unvisited cities in ID order. After visiting $k$ out of $n$ cities at a cost of $g$, a route still needs $n-k$ legs to reach the other cities and one leg home. If $a$ is the cheapest edge between distinct cities, the final cost is at least $B=g+(n-k+1)a$. This uses the Assignment 4 assumptions that all pairs are connected, costs are finite and nonnegative, travel costs are symmetric and every city is visited once before returning. If $B$ is already as high as the cheapest complete tour found, skip the branch. At a full path, add the actual cost of the return leg. The estimate can be too low to help prune much, especially when one edge is far cheaper than the rest. Each record keeps the parent path, visited city, $g$, $B$, best known tour cost, status and reason. A stopped run is incomplete unless the bounds already establish optimality.
+
+\subsubsection{Visualising Large Search Trees}
+The knapsack tree branches on including or excluding each item. TSP branches on which city to visit next. Both can grow too large to draw or retain. Running the search in a worker keeps the page responsive while the search continues.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lYY@{}}
+\toprule View & What the student sees & What the system retains\\\midrule
+Detailed & Expandable nodes, current path, frontier and prune reasons & Ordered events and checkpoints within the history budget\\
+Summary & Current path, incumbent, frontier size and counts by depth & Exact counters, recent decisions and selected examples\\
+Limit reached & Best feasible solution found, stop reason and proof status & Last received state when the time, node or memory budget is reached\\
+\bottomrule
+\end{tabularx}
+\end{center}
+Figure~\ref{fig:prune} shows a node the algorithm prunes and another node the user has collapsed.
+\begin{figure}[!ht]\centering
+\begin{tikzpicture}
+\node[report box] (root) at (0,0) {Current node\\Best feasible value: 18};
+\node[report box] (prune) at (-3.4,-1.55) {Exclude item\\Upper bound 17\\Pruned: $17\le18$};
+\node[report box] (keep) at (3.4,-1.55) {Include item\\Upper bound 23\\Still eligible, view collapsed};
+\draw[report arrow] (root)--(prune);
+\draw[report arrow] (root)--(keep);
+\end{tikzpicture}
+\caption{A search decision and a display decision in the knapsack tree.}\label{fig:prune}
+\end{figure}
+Both views search in the same order and use the same rules. The summary view groups many steps into one update and marks those stretches on the timeline. The worker still visits those nodes. It keeps a small window of steps for playback and limits memory separately for the branches still waiting to be explored. When a student opens a saved decision, they can see the estimate the algorithm used and the best answer it knew then. A collapsed branch is folded on screen. A pruned branch was ruled out by the search. If the run hits a limit, show the best valid answer found so far, if there is one. The word optimal appears only when the search has established it.
+
+\textbf{Where alpha-beta fits.} Imagine choosing a move in a two-player game. One player tries to raise the score and the other tries to lower it. Minimax examines those choices in alternating turns. Alpha and beta track what the players can already guarantee along the path being considered. When $\alpha\ge\beta$, looking at more children at that point cannot change the relevant choice. Knapsack has no opponent. Its comparison is between an optimistic estimate for a branch and a real packing we already found. Both methods save work by asking what a branch could still change.
+
+\subsubsection{Execution history and controls}
+The worker sends steps in groups. The player checks their run ID and order, saves them in the trace store and confirms receipt. The renderer draws the picture that the player reconstructs. In Figure~\ref{fig:seek}, a student stepping back to event 14 recovers the picture at event 12 and applies two recorded changes.
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}[node distance=5mm]
+\node[report box] (a) {Checkpoint at 12\\$[4,2,7]$};
+\node[report box,right=of a] (b) {Event 13\\Swap indices 0 and 1};
+\node[report box,right=of b] (c) {Event 14\\Highlight index 1};
+\node[report box,right=of c] (d) {State at 14\\$[2,4,7]$ + highlight};
+\draw[report arrow] (a)--(b); \draw[report arrow] (b)--(c);
+\draw[report arrow] (c)--(d);
+\end{tikzpicture}
+\caption{Seeking from a checkpoint to event 14. The swap changes the data. The highlight changes only the display.}\label{fig:seek}
+\end{figure}
+
+In detailed mode, with a checkpoint every $k$ events, seeking reloads one snapshot and applies fewer than $k$ events. For $E$ events and snapshot size at most $S$, storage is $O(Ed+(1+\lfloor E/k\rfloor)S)$, where $d$ bounds the event size. Seek time is $O(S+kt)$ when $t$ bounds the time to apply one event. A smaller $k$ saves replay work at the cost of more snapshot storage.
+
+Pause holds the picture on the current step. The worker can continue for a while within its limits. Cancel stops the worker and keeps the steps already delivered. Restart begins with a fresh history and a new run ID, so a late message from the previous run cannot change the picture. Speed changes how quickly the steps are shown. Detailed mode stops if the next step would exceed the history limit. Summary mode drops old samples and can keep searching until it finishes or reaches a run limit.
+
+\begin{figure}[ht]\centering\includegraphics[width=0.90\linewidth]{figures/11-run.png}\caption{Proposed sequence across UI, worker runner, event sink, trace store and acknowledgement.}\end{figure}
+
+\subsubsection{Metrics, attempts, rankings and resources}
+The worker counts operations and measures compute time in a bounded run without playback delays. An attempt can record the algorithm version, run and input IDs, counters and units, timing mode and environment. Scores use backend evaluation. A network retry reuses its submission ID and receipt. A deliberate resubmission gets a new ID.
+
+The proposed leaderboard shows the best eligible result per student for each challenge version and ranking policy. If the same update arrives twice, it changes the same row. A periodic rebuild can recover missed updates. A database index orders results by version and policy, then by highest score, earliest completion and user ID. The last returned result marks where the next page begins. The course still needs to settle the scoring rubric, which retries count, whose names are visible and how achievements are awarded.
+
+Before accepting a PDF, the server checks the file and confirms that the uploader may attach it to that challenge or attempt. The provisional limit is 5 MB. The exact byte limit remains open. The server uses the request ID so that a retry cannot create a duplicate. After checking the saved file, it marks the attachment available in PostgreSQL. If saving the record fails, a cleanup job can remove the leftover file after a waiting period. Each download checks access to the challenge or attempt again before the server sends the file from Blob Storage.
+
+\subsubsection{Worked execution: 0/1 knapsack DP}
+For capacity $W=5$, the items A, B and C have weight/value pairs $(2,3)$, $(3,4)$ and $(4,5)$. The table records the best value for the first $i$ items at each capacity $c$.
+\begin{figure}[!ht]
+\centering
+\begin{tabular}{lrrrrrr}
+\toprule
+Items considered / capacity & 0 & 1 & 2 & 3 & 4 & 5\\\midrule
+None & 0 & 0 & 0 & 0 & 0 & 0\\
+A & 0 & 0 & \textbf{3} & 3 & 3 & 3\\
+A, B & 0 & 0 & 3 & 4 & 4 & \textbf{7}\\
+A, B, C & 0 & 0 & 3 & 4 & 5 & \textbf{7}\\\bottomrule
+\end{tabular}
+\caption{Knapsack table after each item. Bold entries mark the backtracking path.}
+\end{figure}
+At $D[2,5]$, including B gives $4+D[1,2]=7$, ahead of excluding B (3). At $D[3,5]$, including C gives $5+D[2,1]=5$, so the next cell retains 7. Each comparison produces a candidate event followed by a cell update. Backtracking skips C and selects B and A, with total weight 5 and value 7.
+
+\section{AI-Assisted Correctness and Testing Plan}
+If a student enters a negative number where the problem asks for a capacity, the page should explain the error. We can check that from the browser, which is a black-box test. Because we also write the code, we can check which rule caught the error and verify that the worker never started. That is a white-box test. We use white-box testing to exercise each decision we can reach in the implementation and black-box checks to see what people and API callers actually get back.
+
+\subsection{AI-Assisted Test Design}
+AI suggested trying every possible answer on a small problem (T4), delivering a late message from a stopped worker (T6), publishing a revision during a submission (T7) and failing an upload between saving the file and saving its record (T10). We checked each suggestion against the corresponding rule in the design. In T7 we control which operation happens first so the test gives the same result on a fast or a slow computer. T11 uses made-up accounts chosen to match the approved student address policy.
+
+\subsection{White-Box Coverage and Test Oracles}
+\textbf{Checking the answers and the steps.} On a small knapsack problem, we can try every subset and work out the best answer independently. We use the same approach for small interval, matrix-chain and tour problems. This independent check is called a test oracle. A recorder also lets us check the order of events and the state after each change. We try exact fills, partial fills and zero capacity in fractional knapsack. For sorts, we check that the output is ordered and contains all the original items. In merge sort, equal items should keep their original order. In Branch and Bound, we separately check overweight branches, equal bounds and ties in the queue.
+
+\textbf{Checking how the pieces work together.} We send old, missing and repeated steps to the player and check what it stores, shows and acknowledges. For database tests, we use PostgreSQL itself to check that related writes succeed together and repeated submissions create just one record. We use stand-ins for the worker and file store when a test needs to delay a message or force a write to fail. Browser tests check that students can use playback with a keyboard and read the error messages.
+
+\textbf{Checking what the tests actually reach.} We record which lines and decisions the tests exercise. Each reachable outcome of a version, permission or trace check gets a named test. For any branch the inputs cannot reach, we document why. We can also reverse the check for whether an item fits and see whether a test catches the faulty answer. The automated report records the test, code version, environment and expected and actual results. The cases below are planned.
+
+\subsection{Worked Symbolic Execution}
+To test a knapsack table update, start with letters in place of numbers. Let $w>0$ be the item's weight, $c\ge 0$ the capacity available, $v\ge 0$ its value and $x=D[i-1,c]$ the best value without it. If the item fits, taking it is worth $z=v+D[i-1,c-w]$. The proposed rule leaves the item out when taking it adds no value. Follow each arrow in the figure and write down the conditions that had to be true. Then pick numbers that satisfy those conditions. This is symbolic execution by hand. Each set of numbers gives us a test for a specific path.
+
+\begin{figure}[!ht]
+\centering
+\begin{tikzpicture}
+\node[report box] (fit) at (0,0) {Does the item fit?\\$w\le c$};
+\node[report box] (heavy) at (-4.2,-1.55) {Copy $x$\\Skip include candidate};
+\node[report box] (better) at (2.2,-1.55) {Is inclusion better?\\$z>x$};
+\node[report box] (take) at (0,-3.2) {Write $z$\\Record inclusion};
+\node[report box] (skip) at (4.4,-3.2) {Write $x$\\Record exclusion};
+\draw[report arrow] (fit)--node[above left,sloped,font=\footnotesize]{$w>c$}(heavy);
+\draw[report arrow] (fit)--node[above right,font=\footnotesize]{$w\le c$}(better);
+\draw[report arrow] (better)--node[above left,font=\footnotesize]{$z>x$}(take);
+\draw[report arrow] (better)--node[above right,font=\footnotesize]{$z\le x$}(skip);
+\end{tikzpicture}
+\caption{Path conditions for one knapsack table update.}
+\end{figure}
+
+\begin{center}
+\small
+\begin{tabularx}{\linewidth}{@{}lYY@{}}
+\toprule
+Path & Concrete fixture & Assertions on result and trace\\\midrule
+$w>c$ & $w=2,c=1$, previous row all zero & Value 0. No include event or negative-index read.\\
+$w\le c,\ z>x$ & $w=c=2$, $v=3$, previous row all zero & Value 3. Include event reads column 0 and backtracking includes the item.\\
+$w\le c,\ z\le x$ & $w=c=2$, $v=3$, previous row $[0,0,3]$ & Value 3. The tie chooses exclusion and backtracking keeps the prior solution.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+The third fixture models a previous item of weight 2 and value 3. On the first path, accessing column $c-w$ would contradict the fit check. This manual analysis covers the branches of one update. Whole-table correctness still depends on loop and backtracking invariants and the independent oracle in T4.
+
+\subsection{Representative Test Cases}
+\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{.17\linewidth}>{\raggedright\arraybackslash}p{.34\linewidth}>{\raggedright\arraybackslash}p{.43\linewidth}@{}}
+\toprule ID / A4 reference & Fixture and method & Expected observation\\\midrule\endhead
+T1 (FR6--FR7, ER1) & White box. Empty items, capacity 0, and the three symbolic fixtures. & Empty instance returns 0. Each fixture exercises the predicted branch and emits the expected cell and decision.\\
+T2 (FR6, ER1) & Black box. Zero item weight, negative capacity, zero matrix dimension. & Field error with focus guidance. Worker remains idle.\\
+T3 (FR7, NFR2) & White box. Empty, singleton and duplicate-key sort inputs. & Base cases terminate. Output is sorted and preserves all elements. Merge keeps the order of equal keys.\\
+T4 (FR7, NFR2) & White box, AI-assisted. Enumerate small knapsack subsets, including nodes with $U=L$ and overweight children. & Both solvers agree with the independent optimum. Bound equality prunes, and infeasible children stay out of the heap.\\
+T5 (FR7, NFR2) & White box. Three-city TSP graph with all off-diagonal costs 2, followed by unequal-cost fixtures. & Equal-cost optimum is 6. Enumerated completions cost at least the bound for each partial path.\\
+T6 (FR8, ER6) & White box, AI-assisted. Seek across a checkpoint and deliver an old-run batch after restart. Deliver a sequence gap in the current run separately. & Seek equals replay from state zero. Old batch leaves the new run intact. A gap stops the run before modifying history with the invalid batch.\\
+T7 (FR4--FR5, ER7) & White box, AI-assisted. Force each transaction to win the publish/submit race in turn. & Acceptance before publication preserves the old version. Acceptance after publication returns the stale-version response.\\
+T8 (FR10--FR11, ER9) & White box. Retry with the same ID after response loss, then retry deliberately with a new ID. & One row per submission ID. A deliberate retry creates a separate attempt. Save failure returns the recoverable error.\\
+T9 (FR12, FR14, ER14) & Black box. Student requests a private record or hidden test via the public API, then an allowed record. & Denial contains no private fields or download link. The permitted request succeeds.\\
+T10 (FR15, ER10--ER11) & White box, AI-assisted. Valid PDF at configured limit, one byte over, wrong content, and metadata failure after object upload. & Boundary accepted. Invalid input rejected. Failed metadata write leaves the parent intact and the object eligible for cleanup.\\
+T11 (FR1--FR2) & White box. Valid linked identity, eligible new student, unrecognised account, invalid claims and non-allowlisted test identity. & Linked and eligible accounts follow their intended paths. Remaining cases deny access without creating roles or accounts.\\
+T12 (FR8, NFR1) & Black box. Keyboard-only playback at the largest admitted workload. & Controls remain operable, focus is visible and a limit stop is announced.\\
+\bottomrule
+\end{longtable}
+\normalsize
+
+\subsection{Execution Schedule and Release Checks}
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lYY@{}}
+\toprule Stage & Checks & Evidence\\\midrule
+Pull request & Vitest for algorithms and replay. pytest for services and database transactions. & Named tests, statement and branch reports, and failing seeds kept as regression fixtures.\\
+Integration & Playwright for keyboard controls and one complete workflow per role. Inject delayed batches and exercise resume or restart after errors. & Browser logs and screenshots on failure. Compare displayed values with a hand-worked trace.\\
+Azure staging & Health, migration, Workspace sign-in, attempt persistence across restart, authorised PDF retrieval and rollback. & Release ID, environment, observed results and open defects.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textbf{When the tree gets big.} For small inputs, try every candidate answer to check that both views find a valid optimum. Count the explored and skipped nodes in the detailed trace and compare those counts with the summary. Next, set a small run limit for a case with few opportunities to prune. Check that the page gives the correct reason for stopping and labels the answer as incomplete. Open one saved decision and check that the two numbers on screen match the search record.
+
+\textbf{When a request is interrupted.} In T7, test a submission arriving just before publication and just after it. In T8, simulate the server saving the answer but the browser missing the reply. A retry should return the existing attempt and save its score once. Interrupt an evaluation on staging and check that it resumes on the same attempt or reports a failure the student can recover from. Restart the app and check that saved attempts and permissions are still there.
+
+\textbf{Human review.} Ask a reviewer to explain one prune, recover from invalid input and find an earlier attempt. Record whether they distinguish a collapsed branch from a pruned branch and a completed run from a budget stop. Use the observations to revise labels and control placement.
+
+\section{AI-Assisted Performance Evaluation}
+How large an input can a student use before the page feels slow? We will try repeatable inputs on representative laptops and time three things separately: doing the computation, collecting the steps and drawing them. For each test we record the browser, build, input, warm-up and number of runs. We report the median and the 95th percentile, which is the time that 95 percent of runs finish within. Algorithms that solve the same problem receive identical inputs.
+
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}lYY@{}}
+\toprule Workload & Input sweep & Measurements and decisions\\\midrule
+DP & Item count and capacity varied independently & Time and peak memory. Keep full rows for the teaching view.\\
+Branch and Bound & Increasing sizes with easy and weak pruning cases & Record bound evaluations, visited nodes and peak frontier. Use slow cases to select limits.\\
+Playback & Fixed trace with varying checkpoint interval and batch size & Compare seek latency, retained bytes, frame delay and cancel latency.\\
+Submission & Concurrent acceptance and result queries & Measure API latency and inspect query plans before adding indexes.\\
+\bottomrule
+\end{tabularx}
+\end{center}
+We will vary the gap between checkpoints to see how much memory it takes to make stepping back faster. For search, we will give both views the same input and node limit. We will measure memory for branches still waiting to be explored separately from memory for the steps the browser keeps. We will also record how often the screen updates and how long cancellation takes. These measurements will guide input limits for each algorithm.
+
+\section{AI-Assisted User Interface and UX Plan}
+\subsection*{Views and Interaction}
+After signing in with their Ashoka account, a student can browse the catalogue and choose a problem. They can watch an algorithm run, compare approaches or try a challenge. The profile keeps past attempts with the version each student answered. Teaching staff can prepare and publish challenges or leave feedback. Administrators handle role requests and test-account access.
+
+\subsection*{Exploration Workspace}
+\begin{center}\resizebox{\linewidth}{!}{\begin{tikzpicture}[x=1cm,y=1cm, every node/.style={font=\small}]
+\draw[rounded corners] (0,0) rectangle (16,8.1);\node[anchor=west,font=\bfseries] at (.35,7.75) {Challenge: 0/1 Knapsack \quad | \quad DP \quad | \quad Run 04};
+\draw (0.3,0.6) rectangle (4.3,7.35);\node[anchor=west,font=\bfseries] at (.55,7.0) {Input};\node[anchor=west,align=left] at (.65,6.25) {Capacity: 5\\Items: (2,3), (3,4), (4,5)\\[3pt]Validate input};
+\draw (4.55,0.6) rectangle (11.2,7.35);\node[anchor=west,font=\bfseries] at (4.8,7.0) {DP table / selected cell};\draw (5.0,3.8) rectangle (10.7,6.35);\node at (7.85,5.85) {$D[i,c]$ table with row/column headers};\node[align=center] at (7.85,4.85) {Current cell and dependencies\\marked in the table};\node[anchor=west,align=left] at (4.85,2.95) {Capacity 4, item C\\Exclude: 4 \quad Include: 5};
+\draw (11.45,0.6) rectangle (15.7,7.35);\node[anchor=west,font=\bfseries] at (11.7,7.0) {Run state};\node[anchor=west,align=left] at (11.75,6.1) {Event 18 / 42\\Completed row 2\\Value so far: 7};\node[anchor=west,align=left] at (11.75,4.70) {Each item used\\at most once};\node[anchor=west] at (11.75,3.7) {Counters: cells evaluated};\draw[rounded corners] (11.75,2.0) rectangle (15.3,3.15);\node at (13.525,2.58) {Start / Pause / Cancel};\node[anchor=west] at (11.75,1.3) {Back / Next / Speed};
+\end{tikzpicture}}\end{center}
+
+
+\subsection*{Wireframes by User Journey}
+The sketches show the primary content and actions for each screen. A published challenge links to exploration and practice. An attempt result also opens from profile history. Teaching and administration tabs appear for eligible roles. Loading, empty and failure states use the same screen unless the user needs to sign in again.
+
+\subsubsection*{Sign-in and discovery}
+\screenrow{\screen{01\quad Sign-in}{Institutional account\\{}[Google Workspace]\\Allowlisted test account: [Email] [Password]}{Continue \quad | \quad Access error}}
+{\screen{02\quad Challenge catalogue}{[Search] [Paradigm filter]\\Cards: title, paradigm and short goal\\No matches: clear filters}{Open challenge \quad | \quad Profile}}
+\screenrow{\screen{03\quad Challenge detail}{Title and current revision\\Problem, examples and attached notes\\Available algorithms}{Explore \quad | \quad Practise \quad | \quad Rankings}}
+{\screen{04\quad Exploration setup}{[Algorithm] [Example input]\\Editable values and validation summary\\Search view: [Detailed] [Summary]}{Start run \quad | \quad Reset inputs}}
+
+\subsubsection*{Exploration and comparison}
+\screenrow{\screen{05\quad Search visualisation}{Tree slice / current path \hfill Incumbent\\{}[Node] Bound, decision and reason\\Expanded, pruned and frontier counts}{Pause \quad | \quad Step \quad | \quad Cancel \quad | \quad Focus}}
+{\screen{06\quad Compare strategies}{Same validated input across both panes\\Algorithm A \hfill Algorithm B\\Result, operations and compute time}{Run both \quad | \quad Inspect each trace}}
+\screenrow{\screen{07\quad Run incomplete}{Time, node or memory limit reached\\Best feasible solution and proof status\\Retained timeline and last valid state}{Inspect \quad | \quad Change input \quad | \quad Restart}}
+{\screen{08\quad Resource view}{PDF title and source revision or attempt\\Loading status or file access message\\Preview where supported}{Download \quad | \quad Return to parent}}
+
+\subsubsection*{Practice and progress}
+\screenrow{\screen{09\quad Attempt editor}{Challenge revision and public examples\\Structured response fields\\Optional PDF attachment and validation}{Save locally \quad | \quad Submit}}
+{\screen{10\quad Attempt result}{Attempt ID and revision\\Pending / evaluated / recoverable failure\\Passed tests, score and teaching feedback}{Refresh \quad | \quad View challenge \quad | \quad Retry}}
+\screenrow{\screen{11\quad Profile and history}{[Challenge filter] [Sort by date]\\Attempt ID, revision, score and status\\Achievements if enabled}{Open attempt \quad | \quad Request TA role}}
+{\screen{12\quad Rankings (conditional)}{[Challenge revision] [Page]\\Rank, approved display name and score\\Scoring and tie policy summary}{Next page \quad | \quad Back to challenge}}
+
+\subsubsection*{Teaching and administration}
+\screenrow{\screen{13\quad Teaching dashboard}{Draft and published challenge lists\\Owner and current revision\\Submission review queue}{New draft \quad | \quad Edit \quad | \quad Review attempts}}
+{\screen{14\quad Challenge authoring}{[Template] [Description] [Input limits]\\Public examples and protected test cases\\Optional notes and diagrams}{Save draft \quad | \quad Validate \quad | \quad Preview}}
+\screenrow{\screen{15\quad Publication review}{Current and proposed revisions\\Validation results and student preview\\Confirmation of version change}{Publish \quad | \quad Return to draft}}
+{\screen{16\quad Attempt review}{[Challenge] [Revision] [Status]\\Approved attempt list and result details\\Feedback field for selected attempt}{Save feedback \quad | \quad Open attachment}}
+\screenrow{\screen{17\quad TA role request}{Current role and request status\\Request explanation\\Pending, approved or declined state}{Submit request \quad | \quad Back to profile}}
+{\screen{18\quad Access management}{[Pending requests] [Role grants]\\{}[Allowlisted test accounts]\\Selected user and decision history}{Approve / decline \quad | \quad Manage access}}
+
+A student may finish an answer just after a teacher publishes a revision. The editor keeps the answer available and points to the latest version. If the browser loses the reply to a submission, retrying uses the same submission ID. The student starts a separate attempt through the editor. The catalogue lists published challenges. Rankings and achievements appear once their rules are agreed.
+
+\subsection*{Feedback and Accessibility}
+Field errors appear beside the input and in an announced summary. An empty catalogue offers a filter reset. A stale-version message links to the current version and preserves the local response. A run limit preserves the delivered trace. Keyboard controls, visible focus, labelled graph states and reduced-motion playback will be checked on laptops.
+
+\subsection{User Journey Review}
+In the walkthrough, a student changes the bag capacity, starts the example and goes back a step to find out why item C was left out at capacity 5. Pause keeps that step on screen. Cancel stops the search. Short labels beside the highlighted cells let the student follow the explanation without relying on colour. In the prototype session, we will see whether students can find the step with the keyboard and explain what changed.
+
+\section{Risk, Assumption and Limitation Analysis}
+\small\begin{longtable}{>{\raggedright\arraybackslash}p{0.190\linewidth}>{\raggedright\arraybackslash}p{0.180\linewidth}>{\raggedright\arraybackslash}p{0.323\linewidth}>{\raggedright\arraybackslash}p{0.190\linewidth}}\toprule
+Risk & Impact & Mitigation & AI suggestion / team review\\\midrule\endhead
+R1 Too many recorded steps & Browser freeze & Limit step size and count. Slow the sender when the player falls behind. & Measure peak heap (ER5).\\
+R2 Divergent replay & Misleading state & Version the event schema and reject gaps. & Compare complete states (T6).\\
+R3 Provisioning error & Unauthorised access & Check verified domain and student rule. Teaching roles require an admin grant. & Test policy branches (T11).\\
+R4 Publication race & Wrong attempt version & Check the version and save the attempt in one transaction. & Force both orders (T7).\\
+R5 Unsafe prune & Incorrect optimum & Use exact or conservative bound comparisons. Label incomplete runs. & Compare with enumeration (T4--T5).\\
+R6 Partial upload & Orphaned object & Verify bytes before metadata commit. Reconcile on failure. & Inject write failure (T10).\\
+R7 Scoring ambiguity & Unfair ranking & Open rankings when scoring and visibility rules are agreed. & Review rubric before release.\\
+\bottomrule\end{longtable}\normalsize
+\textbf{Limitations.} The initial library covers representative problems within the four paradigms. Computational and history budgets cap run sizes. Hosting feasibility governs optional PDF support. Learning outcomes and performance remain evaluation questions.
+
+\textbf{Open parameters.} The institutional domain and student email rule determine eligibility for automatic provisioning. Performance evaluation will guide checkpoint and batch limits. The PDF byte limit determines the boundary fixtures.
+
+\section{Development, Integration and Debugging Plan}
+\small\begin{tabularx}{\linewidth}{p{0.08\linewidth}p{0.32\linewidth}p{0.21\linewidth}Y}\toprule
+Phase & Work & Responsible & What we expect to finish\\\midrule
+1 & Requirement/design review, resolve open policies, schema and API contracts & Both members; owner per issue to be assigned & Approved decisions, migration plan, issue breakdown. AI may draft issues; compare each to A4 and teaching decisions.\\
+2 & Pure domain types, input validators, repositories and migrations & Split by module after team assignment & Compileable contracts and migration rollback; review foreign keys/authorization boundaries.\\
+3 & Algorithm implementations and event adapters & One implementation per algorithm family, cross-review by other member & Deterministic results and recording-sink tests; AI code suggestions require derivation and tests.\\
+4 & API/auth/challenge/resource services and UI/playback integration & Parallel branches with agreed interface contracts & Try one complete workflow using the same example data on both sides.\\
+5 & Unit/integration/browser tests, debugging and defect fixes & Both; author cannot solely approve own risky change & CI evidence, regression tests, security review and failure injection.\\
+6 & Accessibility, performance review, docs/demo refinement & Both & Reproducible sample inputs, truthful results, known limitations and deliverables.\\
+\bottomrule\end{tabularx}
+
+We link each task to the requirement it covers and write down how we will tell when it works. A teammate reads the change and its test results before it is merged. This includes code suggested by AI. GitHub Actions keeps deployment credentials in its secret store. We use made-up records when asking AI to review a case.
+
+\subsection{Debugging and iterative refinement}
+Record a minimal input, implementation version, environment, event sequence and expected result. Check AI-generated hypotheses against the relevant invariant or interface. Add a regression test that reproduces the failure, then run it and the related tests after the fix.
+
+\textbf{Planned scenario.} A scripted worker delivers a delayed batch from the cancelled run after restart. T6 checks that the new run ID, cursor and trace are preserved. If the test fails, inspect the batch receiver before the reducer applies any delta.
+
+\section{Expected Deliverables}
+The GitHub Classroom repository will contain frontend and backend code, migrations, configuration examples, test fixtures, and design and algorithm documentation. The demonstration will cover sign-in, exploration and replay, submission, versioned publication and role grants. The project record will include both assignments, the AI log, and results from executed tests and benchmarks.
+
+\section{AI-Assisted Design and Development Review}
+The table records the design response and validation method for each observation.
+\small\begin{longtable}{>{\raggedright\arraybackslash}p{0.237\linewidth}>{\raggedright\arraybackslash}p{0.190\linewidth}>{\raggedright\arraybackslash}p{0.332\linewidth}>{\raggedright\arraybackslash}p{0.114\linewidth}}\toprule
+AI observation & Assessment & Action / validation evidence & Status\\\midrule\endhead
+A single full state per event makes trace storage $O(ES)$ & Checkpointed events reduce storage and bound seek replay but add reducer/checkpoint complexity & Use DS6 formula; compare replay to directly generated states; sweep checkpoint interval in later benchmark & Accepted\\
+Email pattern alone can misclassify teaching staff or other users & Role is authorization data, not an inference from display name/email convention & Only recognized configured student pattern auto-provisions; TA/professor requires admin grant; test deny-by-default cases & Accepted with modification\\
+Publication alert cannot be the correctness control & WebSocket can be delayed or lost & API acceptance rechecks current version transactionally; reconnect refreshes; force race tests & Accepted\\
+Scoring/ranking ambiguity can create unfair results & A4 leaves checker semantics, retry aggregation and tie rules unresolved & Keep backend boundary and result schema; disable leaderboard/achievements until written rubric is approved & Accepted\\
+TSP lower bound may be weak; UI can show misleading decimal & A4's global-min-edge bound is admissible only under stated graph assumptions; rounding cannot determine prune & Show assumptions and bound; compare small graphs with exhaustive oracle; retain as teaching baseline & Accepted\\
+\bottomrule\end{longtable}\normalsize
+
+
+\section{AI Usage and Validation Log}
+This log continues the record of AI-assisted design decisions from Assignment 4.
+\small\begin{longtable}{>{\raggedright\arraybackslash}p{0.152\linewidth}>{\raggedright\arraybackslash}p{0.209\linewidth}>{\raggedright\arraybackslash}p{0.237\linewidth}>{\raggedright\arraybackslash}p{0.209\linewidth}>{\raggedright\arraybackslash}p{0.095\linewidth}}\toprule
+Task & Tool / prompt summary & Suggestion received & Validation / evidence & Decision\\\midrule\endhead
+Architecture & Codex: turn A4 and defence diagrams into component-level contracts & Modular monolith, worker, API services, required/provided interfaces & Cross-checked against A4 §6 and confirmed Google OIDC/role constraints; diagram is proposal & Retain, review\\
+Schema design & Codex: complete A5 Project 3 questions & Typed relational records, immutable versions, event union, B\&B decision records, resource flow & Compared each entity/operation to A4 FR/ER/DS/Q and trace diagrams; SQL migration not run & Proposed\\
+Technology & ChatGPT/Codex plus official documentation lookup & Keep React/TypeScript, FastAPI, PostgreSQL; pin versions and test compatibility & Official docs checked; no installation/runtime test & Verify at setup\\
+Test design & Codex: derive path fixtures and race cases & Symbolic DP cases, exhaustive oracle and failure injection & Path constraints checked by hand. Execution pending. & Retain\\
+Performance & Codex: identify hotspots and tradeoffs & Checkpoint sweep, trace cap, B\&B node metrics, defer indexes/precomputation until policy/workload & Complexity checked against A4; no benchmark available & Retain as plan\\
+UX & Codex: critique exploration journey and error states & Separate playback pause from computation cancel; textual/symbolic state; explicit stale version & Design review only; mock-up is low fidelity; no user study & Revise\\
+Risk and integration & Codex: identify failure paths & Stale worker batches and partial uploads & Mapped to ER conditions and named tests & Retain\\
+\bottomrule\end{longtable}\normalsize
+
+
+
+\end{document}

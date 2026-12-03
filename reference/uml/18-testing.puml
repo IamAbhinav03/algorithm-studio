@@ -1,0 +1,47 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+skinparam roundcorner 0
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #34495E
+skinparam classBackgroundColor #F5F8FA
+skinparam classBorderColor #34495E
+skinparam interfaceBackgroundColor #EDF4F7
+skinparam packageBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam sequenceParticipantBackgroundColor #EDF4F7
+skinparam sequenceLifeLineBorderColor #637484
+skinparam sequenceGroupBackgroundColor #FAFBFC
+skinparam sequenceGroupBorderColor #637484
+skinparam NoteBackgroundColor #FFF8E8
+skinparam NoteBorderColor #B4A070
+hide empty members
+hide circle
+
+start
+:Static types and input/event schema checks;
+:Algorithm tests with independent small-case oracles;
+fork
+ :Replay, checkpoints and worker lifecycle;
+fork again
+ :Identity adapters and resource authorization;
+fork again
+ :Version races, retries and storage failures;
+end fork
+:Browser tasks, keyboard controls and failure feedback;
+if (Any automated check failed?) then (yes)
+ :Block change; retain counterexample / failure trace;
+else (no)
+ :Human review of explanation and model consistency;
+ if (Review accepted?) then (yes)
+  :Eligible for merge / release candidate;
+ else (no)
+  :Return design or implementation for correction;
+ endif
+endif
+stop
+
+@enduml

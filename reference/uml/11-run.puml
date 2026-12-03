@@ -1,0 +1,58 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+skinparam roundcorner 0
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #34495E
+skinparam classBackgroundColor #F5F8FA
+skinparam classBorderColor #34495E
+skinparam interfaceBackgroundColor #EDF4F7
+skinparam packageBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam sequenceParticipantBackgroundColor #EDF4F7
+skinparam sequenceLifeLineBorderColor #637484
+skinparam sequenceGroupBackgroundColor #FAFBFC
+skinparam sequenceGroupBorderColor #637484
+skinparam NoteBackgroundColor #FFF8E8
+skinparam NoteBorderColor #B4A070
+hide empty members
+hide circle
+
+autonumber
+actor Learner
+boundary "controller:PlaybackController" as C
+participant "port:BrowserWorkerPort" as P
+box "Dedicated worker" #F2F6F8
+ control "runner:WorkerRunner" as W
+ participant "algorithm:Algorithm" as A
+ participant "sink:WorkerEventSink" as S
+end box
+participant "trace:TraceStore" as T
+Learner -> C ++: start(config)
+C -> P ++: start(config)
+P ->> W: StartRun(runId, config)
+deactivate P
+W -> A ++: validate(input)
+A --> W --: ValidationResult
+alt invalid input
+ W -->> C: RunRejected(runId, fieldErrors)
+else valid input
+ W -> A ++: execute(config, sink)
+ loop actual algorithm operations
+  A -> S ++: emit(event)
+  S -->> C: EventBatch(runId, sequenceRange, events)
+  deactivate S
+  C -> T ++: appendBatch(batch)
+  T --> C --: appended
+  C -> P: ack(lastSequence)
+  P ->> W: Ack(lastSequence)
+ end
+ A --> W --: RunOutcome
+ W -->> C: RunFinished(runId, outcome)
+end
+deactivate C
+
+@enduml

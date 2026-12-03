@@ -1,0 +1,65 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+skinparam roundcorner 0
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #34495E
+skinparam classBackgroundColor #F5F8FA
+skinparam classBorderColor #34495E
+skinparam interfaceBackgroundColor #EDF4F7
+skinparam packageBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam sequenceParticipantBackgroundColor #EDF4F7
+skinparam sequenceLifeLineBorderColor #637484
+skinparam sequenceGroupBackgroundColor #FAFBFC
+skinparam sequenceGroupBorderColor #637484
+skinparam NoteBackgroundColor #FFF8E8
+skinparam NoteBorderColor #B4A070
+hide empty members
+hide circle
+
+package "Laptop browser" {
+ component "Presentation / playback" as UI
+ component "Execution worker" as W
+}
+interface "Worker messages" as Events
+UI ..> Events : requires
+W -- Events : provides
+package "Single modular backend" {
+ component "API boundary" as Gateway
+ component "Identity / access / role requests" as IAM
+ component "Challenges / versions" as C
+ component "Attempts / evaluation" as S
+ component "History / feedback" as H
+ component "Notifications / reports" as N
+ component "Resources [optional]" as R
+ component "Persistence adapter" as DB
+ Gateway -[hidden]down-> IAM
+ IAM -[hidden]right-> C
+ C -[hidden]right-> S
+ IAM -[hidden]down-> H
+ H -[hidden]right-> N
+ N -[hidden]right-> R
+ H -[hidden]down-> DB
+}
+interface "Authenticated HTTP API" as API
+Gateway -- API : provides
+UI ..> API : requires
+IAM ..> [Google OIDC]
+R ..> [Private object storage]
+DB ..> [PostgreSQL]
+note bottom of Gateway
+ API boundary dispatches to internal services.
+ Each protected service requires AccessPolicy.
+ Durable writes use shared transaction interfaces.
+ Internal dependencies are expanded in class views.
+end note
+note bottom of N
+ Revision events are delivered after commit.
+ Notification transport is proposed WebSocket.
+end note
+
+@enduml

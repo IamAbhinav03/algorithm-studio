@@ -1,0 +1,62 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+skinparam roundcorner 0
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #34495E
+skinparam classBackgroundColor #F5F8FA
+skinparam classBorderColor #34495E
+skinparam interfaceBackgroundColor #EDF4F7
+skinparam packageBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam sequenceParticipantBackgroundColor #EDF4F7
+skinparam sequenceLifeLineBorderColor #637484
+skinparam sequenceGroupBackgroundColor #FAFBFC
+skinparam sequenceGroupBorderColor #637484
+skinparam NoteBackgroundColor #FFF8E8
+skinparam NoteBorderColor #B4A070
+hide empty members
+hide circle
+
+class PlaybackController {
+ position: Integer
+ speed: Number
+ +start(config): void
+ +onBatch(batch): void
+ +seek(position): void
+ +cancel(): void
+ +restart(): void
+}
+interface WorkerPort {
+ +start(config): void
+ +ack(lastSequence): void
+ +terminate(): void
+}
+class BrowserWorkerPort
+class TraceStore {
+ +appendBatch(batch): void
+ +restore(position): VisualState
+}
+class Checkpoint {
+ position: Integer
+ state: VisualState
+}
+interface StructureRenderer {
+ +render(state: VisualState): void
+}
+class ExecutionEvent
+PlaybackController --> WorkerPort
+WorkerPort <|.. BrowserWorkerPort
+PlaybackController --> TraceStore
+PlaybackController --> StructureRenderer
+TraceStore "1" *-- "0..*" ExecutionEvent
+TraceStore "1" *-- "1..*" Checkpoint
+note bottom of Checkpoint
+ Initial checkpoint always exists.
+ Capture variables, structures and explanations.
+end note
+
+@enduml

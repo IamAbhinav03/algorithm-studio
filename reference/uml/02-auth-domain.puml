@@ -1,0 +1,63 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+skinparam roundcorner 0
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #34495E
+skinparam classBackgroundColor #F5F8FA
+skinparam classBorderColor #34495E
+skinparam interfaceBackgroundColor #EDF4F7
+skinparam packageBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam sequenceParticipantBackgroundColor #EDF4F7
+skinparam sequenceLifeLineBorderColor #637484
+skinparam sequenceGroupBackgroundColor #FAFBFC
+skinparam sequenceGroupBorderColor #637484
+skinparam NoteBackgroundColor #FFF8E8
+skinparam NoteBorderColor #B4A070
+hide empty members
+hide circle
+
+class User <<entity>> {
+ userId: UserId {id}
+ email: Email
+ status: AccountStatus
+}
+class ExternalIdentity <<proposed>> {
+ issuer: URI
+ subject: String
+}
+class TestCredential <<proposed>> {
+ passwordHash: String
+}
+class TestEmailAllowlist <<entity>> {
+ email: Email {id}
+}
+class RoleGrant <<entity>> {
+ grantedAt: Instant
+}
+enum Role {
+ STUDENT
+ TA
+ PROFESSOR
+ ADMIN
+}
+User "1" -- "0..*" RoleGrant : holds >
+RoleGrant "0..*" --> "1" Role : grants >
+RoleGrant "0..*" --> "1" User : grantedBy >
+User "1" -- "0..1" ExternalIdentity : authenticates through >
+User "1" -- "0..1" TestCredential : test login >
+TestCredential "0..1" --> "1" TestEmailAllowlist : requires >
+TestEmailAllowlist "0..*" --> "1" User : managedBy >
+note bottom of User
+ Proposed invariant: one login source per account.
+ OIDC identity key = (issuer, subject), not email alone.
+ Student role may be provisioned after valid SSO
+ and a confirmed student-pattern match.
+ Teaching elevation remains admin-only.
+end note
+
+@enduml

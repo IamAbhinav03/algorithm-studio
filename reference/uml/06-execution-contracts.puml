@@ -1,0 +1,62 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+skinparam roundcorner 0
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #34495E
+skinparam classBackgroundColor #F5F8FA
+skinparam classBorderColor #34495E
+skinparam interfaceBackgroundColor #EDF4F7
+skinparam packageBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam sequenceParticipantBackgroundColor #EDF4F7
+skinparam sequenceLifeLineBorderColor #637484
+skinparam sequenceGroupBackgroundColor #FAFBFC
+skinparam sequenceGroupBorderColor #637484
+skinparam NoteBackgroundColor #FFF8E8
+skinparam NoteBorderColor #B4A070
+hide empty members
+hide circle
+
+interface Algorithm {
+ +validate(input): ValidationResult
+ +execute(config, sink: EventSink): RunOutcome
+}
+class MergeSortAlgorithm
+class KnapsackDpAlgorithm
+interface EventSink {
+ +emit(event: ExecutionEvent): void
+}
+class WorkerEventSink
+class ExecutionEvent {
+ runId: RunId
+ sequence: Integer
+ changes: StateDelta
+ explanation: Text
+}
+class VisualState {
+ structures: StructureState[]
+ variables: VariableState[]
+ explanation: Text
+ +apply(delta): void
+}
+abstract class StructureState
+class ArrayState
+class DpTableState
+class SearchTreeState
+class GraphState
+Algorithm <|.. MergeSortAlgorithm
+Algorithm <|.. KnapsackDpAlgorithm
+EventSink <|.. WorkerEventSink
+Algorithm ..> EventSink : emits actual operations
+EventSink ..> ExecutionEvent
+VisualState "1" *-- "0..*" StructureState
+StructureState <|-- ArrayState
+StructureState <|-- DpTableState
+StructureState <|-- SearchTreeState
+StructureState <|-- GraphState
+
+@enduml

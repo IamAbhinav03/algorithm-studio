@@ -1,0 +1,60 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+skinparam roundcorner 0
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #34495E
+skinparam classBackgroundColor #F5F8FA
+skinparam classBorderColor #34495E
+skinparam interfaceBackgroundColor #EDF4F7
+skinparam packageBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam sequenceParticipantBackgroundColor #EDF4F7
+skinparam sequenceLifeLineBorderColor #637484
+skinparam sequenceGroupBackgroundColor #FAFBFC
+skinparam sequenceGroupBorderColor #637484
+skinparam NoteBackgroundColor #FFF8E8
+skinparam NoteBorderColor #B4A070
+hide empty members
+hide circle
+
+autonumber
+actor "TA / Professor / Admin" as Author
+boundary "editor:AuthoringUI" as UI
+control "service:ChallengeService" as C
+participant "policy:AccessPolicy" as P
+participant "draft:ChallengeDraft" as D
+participant "tx:UnitOfWork" as TX
+participant "alerts:RevisionNotifier" as N
+Author -> UI: publish draft
+UI -> C ++: publish(principal, draftId)
+C -> P ++: require(principal, PUBLISH, challenge)
+P --> C --: allowed or denied
+alt denied (including non-owner teaching user)
+ C --> UI: permission failure
+else permitted
+ C -> D ++: validateAgainstTemplate()
+ D --> C --: ValidationResult
+ alt invalid content
+  C --> UI: field errors; existing publication unchanged
+ else valid content
+  group transaction: serialize with submission acceptance
+   C -> C: create immutable version; replace current reference
+   C -> TX ++: commit()
+   TX --> C --: committed or failed
+  end
+  alt commit confirmed
+   C ->> N: published(challengeId, versionId)
+   C --> UI: new VersionId
+  else commit failed
+   C -> TX: rollback()
+   C --> UI: publication failure
+  end
+ end
+end
+deactivate C
+
+@enduml

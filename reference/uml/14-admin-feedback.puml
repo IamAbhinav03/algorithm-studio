@@ -1,0 +1,54 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+skinparam roundcorner 0
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #34495E
+skinparam classBackgroundColor #F5F8FA
+skinparam classBorderColor #34495E
+skinparam interfaceBackgroundColor #EDF4F7
+skinparam packageBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam sequenceParticipantBackgroundColor #EDF4F7
+skinparam sequenceLifeLineBorderColor #637484
+skinparam sequenceGroupBackgroundColor #FAFBFC
+skinparam sequenceGroupBorderColor #637484
+skinparam NoteBackgroundColor #FFF8E8
+skinparam NoteBorderColor #B4A070
+hide empty members
+hide circle
+
+autonumber
+actor Administrator as A
+actor "TA / Professor" as T
+control "admin:AdminService" as ADM
+control "submissions:SubmissionService" as SUB
+participant "policy:AccessPolicy" as P
+participant "tx:UnitOfWork" as TX
+A -> ADM ++: grantRole(principal, userId, role)
+ADM -> P ++: require(principal, GRANT_ROLE, targetUser)
+P --> ADM --: allowed or denied
+alt authorized administrator
+ ADM -> ADM: record role + granting admin
+ ADM -> TX: commit()
+ ADM --> A: grant confirmed only after commit
+else unauthorized
+ ADM --> A: reject without changing role
+end
+deactivate ADM
+T -> SUB ++: addFeedback(principal, attemptId, text)
+SUB -> P ++: require(principal, ADD_FEEDBACK, attempt)
+P --> SUB --: allowed or denied
+alt authorized teaching role
+ SUB -> SUB: associate Feedback with attempt and author
+ SUB -> TX: commit()
+ SUB --> T: saved or explicit persistence failure
+else unauthorized / missing attempt
+ SUB --> T: reject without exposing private response
+end
+deactivate SUB
+
+@enduml

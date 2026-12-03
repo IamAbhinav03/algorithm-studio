@@ -1,0 +1,64 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+skinparam roundcorner 0
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #34495E
+skinparam classBackgroundColor #F5F8FA
+skinparam classBorderColor #34495E
+skinparam interfaceBackgroundColor #EDF4F7
+skinparam packageBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam sequenceParticipantBackgroundColor #EDF4F7
+skinparam sequenceLifeLineBorderColor #637484
+skinparam sequenceGroupBackgroundColor #FAFBFC
+skinparam sequenceGroupBorderColor #637484
+skinparam NoteBackgroundColor #FFF8E8
+skinparam NoteBorderColor #B4A070
+hide empty members
+hide circle
+
+interface IdentityProvider {
+ +beginLogin(): Redirect
+ +completeLogin(callback): VerifiedIdentity
+}
+class GoogleOidcAdapter {
+ +beginLogin(): Redirect
+ +completeLogin(callback): VerifiedIdentity
+}
+class AuthService {
+ +startSso(): Redirect
+ +completeSso(callback): Principal
+ +loginTest(email, password): Principal
+}
+interface UserRepository {
+ +findByExternalId(issuer, subject): User [0..1]
+ +findTestUser(email): User [0..1]
+ +isAllowlisted(email): Boolean
+ +createStudent(identity): User
+}
+interface StudentEmailPolicy {
+ +isRecognized(email): Boolean
+}
+interface PasswordVerifier {
+ +verify(password, hash): Boolean
+}
+interface AccessPolicy {
+ +require(principal, action, resource): void
+}
+IdentityProvider <|.. GoogleOidcAdapter
+AuthService --> IdentityProvider
+AuthService --> UserRepository
+AuthService --> PasswordVerifier
+AuthService --> StudentEmailPolicy
+AuthService ..> AccessPolicy : establishes principal for
+note bottom of GoogleOidcAdapter
+ Validate signed ID token, issuer, audience,
+ expiry, nonce and state correlation.
+ Enforce confirmed institutional domain policy.
+end note
+
+@enduml

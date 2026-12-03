@@ -1,0 +1,66 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+skinparam roundcorner 0
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #34495E
+skinparam classBackgroundColor #F5F8FA
+skinparam classBorderColor #34495E
+skinparam interfaceBackgroundColor #EDF4F7
+skinparam packageBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam sequenceParticipantBackgroundColor #EDF4F7
+skinparam sequenceLifeLineBorderColor #637484
+skinparam sequenceGroupBackgroundColor #FAFBFC
+skinparam sequenceGroupBorderColor #637484
+skinparam NoteBackgroundColor #FFF8E8
+skinparam NoteBorderColor #B4A070
+hide empty members
+hide circle
+
+class ProblemTemplate {
+ templateId: TemplateId {id}
+ inputSchema: Schema
+ constraints: ConstraintSet
+ objective: Text
+}
+class AlgorithmImplementation {
+ algorithmId: AlgorithmId {id}
+ version: String
+ libraryKey: String
+ paradigm: Paradigm
+}
+enum Paradigm {
+ GREEDY
+ DYNAMIC_PROGRAMMING
+ DIVIDE_AND_CONQUER
+ BRANCH_AND_BOUND
+}
+class InputInstance {
+ payload: ValidatedInput
+ provenance: InputProvenance
+}
+class BuiltInExplanation <<derived>> {
+ pseudocode: Text
+ variableDescriptions: Text
+ invariants: Text
+}
+class ExecutionRun <<derived>> {
+ runId: RunId {id}
+ status: RunStatus
+}
+ProblemTemplate "0..*" -- "1..*" AlgorithmImplementation : compatible with
+AlgorithmImplementation --> Paradigm
+AlgorithmImplementation "1" -- "1" BuiltInExplanation : documented by
+ExecutionRun "0..*" --> "1" AlgorithmImplementation : fixes version
+ExecutionRun "1" --> "1" InputInstance : fixes concrete input
+InputInstance "0..*" --> "1" ProblemTemplate : validated against
+note bottom of ExecutionRun
+ Transient browser session state.
+ Exploring does not create a saved Attempt.
+end note
+
+@enduml

@@ -1,0 +1,77 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+skinparam roundcorner 0
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #34495E
+skinparam classBackgroundColor #F5F8FA
+skinparam classBorderColor #34495E
+skinparam interfaceBackgroundColor #EDF4F7
+skinparam packageBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam sequenceParticipantBackgroundColor #EDF4F7
+skinparam sequenceLifeLineBorderColor #637484
+skinparam sequenceGroupBackgroundColor #FAFBFC
+skinparam sequenceGroupBorderColor #637484
+skinparam NoteBackgroundColor #FFF8E8
+skinparam NoteBorderColor #B4A070
+hide empty members
+hide circle
+
+class User
+class Challenge {
+ challengeId: ChallengeId {id}
+ currentVersionId: VersionId [0..1]
+}
+class ChallengeDraft {
+ description: Text
+ configuration: TemplateConfig
+}
+class ChallengeVersion {
+ versionId: VersionId {id}
+ number: Integer
+ publishedAt: Instant
+ {immutable after publication}
+}
+class TestCase {
+ disclosure: DisclosurePolicy
+}
+class Attempt {
+ submissionId: SubmissionId
+ response: SupportedResponse
+ status: AttemptStatus
+}
+class EvaluationResult {
+ status: EvaluationStatus
+ passed: Integer [0..1]
+ total: Integer [0..1]
+}
+class Feedback {
+ text: Text
+}
+class Resource {
+ objectKey: String
+ uploadStatus: UploadStatus
+ sizeBytes: Integer
+}
+User "1" -- "0..*" Challenge : creator
+Challenge "1" -- "0..*" ChallengeVersion : versions
+Challenge "1" -- "0..*" ChallengeDraft : revisions in progress
+ChallengeVersion "1" -- "0..*" TestCase : evaluation cases
+Attempt "0..*" --> "1" ChallengeVersion : submitted against
+User "1" -- "0..*" Attempt : student
+Attempt "1" -- "0..1" EvaluationResult
+Attempt "1" -- "0..*" Feedback
+Feedback "0..*" --> "1" User : teaching author
+Resource "0..*" --> "0..1" Attempt : parent
+Resource "0..*" --> "0..1" ChallengeVersion : parent
+note bottom of Resource
+ {xor}: exactly one parent.
+ Bytes reside in optional object storage.
+ Parent permissions apply to retrieval.
+end note
+
+@enduml

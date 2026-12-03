@@ -1,0 +1,64 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+skinparam roundcorner 0
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #34495E
+skinparam classBackgroundColor #F5F8FA
+skinparam classBorderColor #34495E
+skinparam interfaceBackgroundColor #EDF4F7
+skinparam packageBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam sequenceParticipantBackgroundColor #EDF4F7
+skinparam sequenceLifeLineBorderColor #637484
+skinparam sequenceGroupBackgroundColor #FAFBFC
+skinparam sequenceGroupBorderColor #637484
+skinparam NoteBackgroundColor #FFF8E8
+skinparam NoteBorderColor #B4A070
+hide empty members
+hide circle
+
+left to right direction
+actor Visitor
+actor "Authenticated user" as U
+actor Student as S
+actor "Teaching user" as T
+actor Administrator as A
+actor "TA / Professor" as TP
+actor "Google Workspace\nOIDC provider" as G
+U <|-- S
+U <|-- T
+T <|-- TP
+T <|-- A
+rectangle "Data structures and algorithm learning platform" {
+ usecase "Sign in with institutional SSO" as SSO
+ usecase "Sign in as allowlisted test user" as Test
+ usecase "Browse published challenges\nand filter by paradigm" as Browse
+ usecase "Explore algorithm execution\nand changing structures" as Explore
+ usecase "Compare supported algorithms" as Compare
+ usecase "Submit attempt / view own history" as Attempt
+ usecase "Request TA role" as TAReq
+ usecase "Author, publish and revise challenges" as Author
+ usecase "Review attempts / add feedback" as Review
+ usecase "Grant teaching roles /\nmanage test allowlist" as Admin
+}
+Visitor -- SSO
+Visitor -- Test
+G -- SSO
+U -- Browse
+U -- Explore
+U -- Compare
+S -- Attempt
+S -- TAReq
+T -- Author
+T -- Review
+A -- Admin
+note bottom of Explore
+ Precondition: authenticated access.
+ Four paradigms; predefined algorithms only.
+end note
+
+@enduml

@@ -1,0 +1,54 @@
+@startuml
+!pragma layout smetana
+skinparam backgroundColor white
+skinparam defaultFontName Arial
+skinparam defaultFontSize 18
+skinparam shadowing false
+skinparam roundcorner 0
+skinparam classAttributeIconSize 0
+skinparam ArrowColor #34495E
+skinparam classBackgroundColor #F5F8FA
+skinparam classBorderColor #34495E
+skinparam interfaceBackgroundColor #EDF4F7
+skinparam packageBackgroundColor white
+skinparam sequenceMessageAlign center
+skinparam sequenceParticipantBackgroundColor #EDF4F7
+skinparam sequenceLifeLineBorderColor #637484
+skinparam sequenceGroupBackgroundColor #FAFBFC
+skinparam sequenceGroupBorderColor #637484
+skinparam NoteBackgroundColor #FFF8E8
+skinparam NoteBorderColor #B4A070
+hide empty members
+hide circle
+
+autonumber
+actor Learner
+boundary "controller:PlaybackController" as C
+participant "trace:TraceStore" as T
+participant "view:StructureRenderer" as V
+participant "port:BrowserWorkerPort" as P
+Learner -> C ++: seek(position)
+C -> T ++: restore(position)
+T -> T: restore preceding checkpoint
+T -> T: apply events through requested position
+T --> C --: VisualState
+C -> V ++: render(state)
+V --> C --: rendered
+deactivate C
+Learner -> C ++: cancel()
+C -> P ++: terminate()
+P --> C --: worker stopped
+C -> C: mark run cancelled; retain last valid state
+deactivate C
+Learner -> C ++: restart()
+C -> P: terminate()
+C -> C: replace runId; reset trace; unlock input
+P -->> C: late EventBatch(oldRunId, ...)
+alt batch.runId differs from active run
+ C -> C: discard stale batch
+else current run
+ C -> C: onBatch(batch)
+end
+deactivate C
+
+@enduml
