@@ -3,28 +3,34 @@ import { ArrowDownRight } from 'lucide-react'
 import { Catalogue } from './Catalogue'
 import { Landing } from './Landing'
 import { Lesson } from './Lesson'
-import { QuickSort } from './QuickSort'
 import { SignIn } from './SignIn'
+import { QuickSort } from './QuickSort'
+import { Activity } from './Activity'
 import './shell.css'
 
 const lessonPath = '/lessons/merge-sort'
 const demoKey = 'algorithm-studio.demo-student'
 const titles: Record<string, string> = {
   '/': 'Algorithm Studio',
-  [lessonPath]: 'Merge sort · Algorithm Studio',
   '/lessons': 'Lessons · Algorithm Studio',
-  '/lessons/quicksort': 'Quicksort · Algorithm Studio',
   '/sign-in': 'Sign in · Algorithm Studio',
 }
+
+const lessonRoutes = new Map([
+  ['/lessons/merge-sort', { title: 'Merge sort', Page: Lesson }],
+  ['/lessons/quicksort', { title: 'Quicksort', Page: QuickSort }],
+  ['/lessons/activity-selection', { title: 'Activity selection', Page: Activity }],
+])
 
 export function App() {
   const path = window.location.pathname.replace(/\/+$/, '') || '/'
   const [demo, setDemo] = useState(() => sessionStorage.getItem(demoKey) === 'active')
-  const isLesson = path === lessonPath
+  const lesson = lessonRoutes.get(path)
+  const LessonPage = lesson?.Page
 
   useEffect(() => {
-    document.title = titles[path] ?? 'Page not found · Algorithm Studio'
-  }, [path])
+    document.title = lesson ? lesson.title + ' · Algorithm Studio' : titles[path] ?? 'Page not found · Algorithm Studio'
+  }, [lesson, path])
 
   function enterDemo() {
     sessionStorage.setItem(demoKey, 'active')
@@ -46,7 +52,7 @@ export function App() {
           </a>
           <nav aria-label="Main navigation" className="site-nav">
             <a href="/lessons" aria-current={path === '/lessons' ? 'page' : undefined}>Lessons</a>
-            {isLesson && <a className="shell-jump" href="#run-heading">Jump to full run <ArrowDownRight size={14} aria-hidden="true" /></a>}
+            {path === lessonPath && <a className="shell-jump" href="#run-heading">Jump to full run <ArrowDownRight size={14} aria-hidden="true" /></a>}
             {demo ? (
               <div className="demo-session">
                 <span>Demo student</span>
@@ -60,7 +66,7 @@ export function App() {
       </header>
 
       <main id="main-content" tabIndex={-1}>
-        {path === '/' ? <Landing /> : path === '/lessons' ? <Catalogue /> : path === '/lessons/quicksort' ? <QuickSort /> : isLesson ? <Lesson /> : path === '/sign-in' ? (
+        {path === '/' ? <Landing /> : path === '/lessons' ? <Catalogue /> : LessonPage ? <LessonPage /> : path === '/sign-in' ? (
           <SignIn onDemo={enterDemo} />
         ) : (
           <section className="shell missing-page">
