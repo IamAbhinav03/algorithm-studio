@@ -6,6 +6,7 @@ import { Lesson } from './Lesson'
 import { SignIn } from './SignIn'
 import { QuickSort } from './QuickSort'
 import { Activity } from './Activity'
+import { Knapsack } from './Knapsack'
 import './shell.css'
 
 const lessonPath = '/lessons/merge-sort'
@@ -20,6 +21,7 @@ const lessonRoutes = new Map([
   ['/lessons/merge-sort', { title: 'Merge sort', Page: Lesson }],
   ['/lessons/quicksort', { title: 'Quicksort', Page: QuickSort }],
   ['/lessons/activity-selection', { title: 'Activity selection', Page: Activity }],
+  ['/lessons/knapsack-dp', { title: '0/1 knapsack', Page: Knapsack }],
 ])
 
 export function App() {
