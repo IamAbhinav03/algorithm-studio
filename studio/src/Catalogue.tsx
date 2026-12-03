@@ -1,4 +1,4 @@
-import { useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { ArrowRight, Search } from 'lucide-react'
 import { lessons, paradigms, type CatalogueLesson, type Paradigm } from './lesson-catalogue'
 import './catalogue.css'
@@ -57,16 +57,35 @@ function LessonArtwork({ lesson }: { lesson: CatalogueLesson }) {
 }
 
 function FeaturedLesson({ lesson }: { lesson: CatalogueLesson }) {
+  const rowRef = useRef<HTMLLIElement>(null)
+
+  useEffect(() => {
+    const row = rowRef.current
+    if (!row || !('IntersectionObserver' in window) ||
+        !matchMedia('(prefers-reduced-motion: no-preference)').matches) return
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      if (!row.matches(':focus-within')) row.classList.add('catalogue-entered')
+      observer.disconnect()
+    }, { threshold: 0.12 })
+
+    observer.observe(row)
+    return () => observer.disconnect()
+  }, [])
+
   return (
-    <article className="catalogue-feature">
-      <LessonArtwork lesson={lesson} />
-      <div className="catalogue-feature-copy">
-        <p className="catalogue-meta">{lesson.paradigm} <span aria-hidden="true">·</span> {lesson.structure}</p>
-        <h3>{lesson.title}</h3>
-        <p>{lesson.description}</p>
-        <a className="catalogue-open" href={lesson.href}>Open lesson <ArrowRight size={17} aria-hidden="true"/></a>
-      </div>
-    </article>
+    <li ref={rowRef}>
+      <article className="catalogue-feature">
+        <LessonArtwork lesson={lesson} />
+        <div className="catalogue-feature-copy">
+          <p className="catalogue-meta">{lesson.paradigm} <span aria-hidden="true">·</span> {lesson.structure}</p>
+          <h3>{lesson.title}</h3>
+          <p>{lesson.description}</p>
+          <a className="catalogue-open" href={lesson.href} aria-label={'Open lesson: ' + lesson.title}>Open lesson <ArrowRight size={17} aria-hidden="true"/></a>
+        </div>
+      </article>
+    </li>
   )
 }
 
@@ -113,7 +132,9 @@ export function Catalogue() {
       {results.length === 0 && <div className="catalogue-empty"><h2>No matching lessons.</h2><button className="text-action" type="button" onClick={clear}>Clear filters</button></div>}
       {available.length > 0 && <section aria-labelledby="available-lessons">
         <h2 id="available-lessons">Available now</h2>
-        {available.map(lesson => <FeaturedLesson key={lesson.title} lesson={lesson}/>)}
+        <ul className="catalogue-available" role="list">
+          {available.map(lesson => <FeaturedLesson key={lesson.href} lesson={lesson}/>)}
+        </ul>
       </section>}
       {planned.length > 0 && <section className="catalogue-planned" aria-labelledby="planned-lessons">
         <h2 id="planned-lessons">Planned lessons</h2>
