@@ -1,6 +1,6 @@
 # Build order
 
-Development has yet to begin. These are proposed milestones for future tasks.
+The merge sort lesson is available in [studio/](../studio/). Later milestones are proposals.
 
 ## 1. Make one lesson work end to end
 

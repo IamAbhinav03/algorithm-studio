@@ -1,6 +1,6 @@
 # Algorithm Studio
 
-Development handoff for **Ashoka’s Algorithm Visualization and Challenge Platform**, Team Em_Dash. Algorithm Studio is a working folder name. The app has yet to be started.
+Development handoff for **Ashoka’s Algorithm Visualization and Challenge Platform**, Team Em_Dash. Algorithm Studio is a working folder name. The new merge sort lesson is in [studio/](studio/).
 
 | Start here | What it answers |
 | --- | --- |
@@ -19,4 +19,11 @@ When development starts, a focused first request would be:
 
 > Read AGENTS.md and the first milestone in docs/build-order.md. Build the local merge sort lesson and playback slice. Use the UI, writing and playback skills. Keep the public lesson, the step controls and the recorded trace connected to the same real run.
 
-No runtime dependencies, application code, credentials or Azure resources are present in this handoff.
+## Run the lesson
+
+From this workspace:
+
+    npm --prefix studio ci
+    npm --prefix studio run dev
+
+Open http://127.0.0.1:4173/ for the home page, or go directly to /lessons/merge-sort. The /sign-in page demonstrates the intended institutional entry. Its demo button sets a tab-local indicator and opens the lesson. It creates no account and grants no permissions. The lesson needs no server account or Azure resources. See the [lesson design notes](docs/design/merge-sort.md) for the rationale and research.

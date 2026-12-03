@@ -1,0 +1,23 @@
+:root {
+  color-scheme: light;
+  --paper: #fffaf0;
+  --ink: #202641;
+  --muted: #535b74;
+  --rule: #c5c5d1;
+  --action: #293caa;
+  --action-deep: #1c2c82;
+  --board: #e3eaff;
+  --left: #d5dffe;
+  --right: #ffe0cc;
+  --output: #ffe591;
+  --error: #9e2929;
+  --body: 'Space Grotesk Variable', system-ui, sans-serif;
+  --display: 'Fraunces Variable', Georgia, serif;
+  --mono: 'IBM Plex Mono', monospace;
+  --control-height: 44px;
+  --control-radius: 7px;
+  --section-gap: clamp(56px, 7vw, 96px);
+  font-family: var(--body);
+  color: var(--ink);
+  background: var(--paper);
+}

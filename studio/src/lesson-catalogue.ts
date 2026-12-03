@@ -1,0 +1,21 @@
+export const paradigms = ['Divide and conquer', 'Greedy algorithms', 'Dynamic programming', 'Branch and bound'] as const
+
+export type Paradigm = typeof paradigms[number]
+export type CatalogueLesson = {
+  title: string
+  paradigm: Paradigm
+  structure: string
+  description: string
+  href?: string
+}
+
+export const lessons: CatalogueLesson[] = [
+  { title: 'Merge sort', paradigm: 'Divide and conquer', structure: 'Arrays', description: 'Follow a value through the split and merge. See what happens when two values tie.', href: '/lessons/merge-sort' },
+  { title: 'Quicksort', paradigm: 'Divide and conquer', structure: 'Arrays', description: 'Choose a pivot and follow how it divides the list.' },
+  { title: 'Activity selection', paradigm: 'Greedy algorithms', structure: 'Intervals', description: 'Fit as many non-overlapping activities as you can into a schedule.' },
+  { title: 'Fractional knapsack', paradigm: 'Greedy algorithms', structure: 'Arrays', description: 'Choose what to pack when you can take part of an item.' },
+  { title: '0/1 knapsack', paradigm: 'Dynamic programming', structure: 'Tables', description: 'Build a table of the best value for each capacity.' },
+  { title: 'Matrix-chain ordering', paradigm: 'Dynamic programming', structure: 'Tables', description: 'Find a cheaper order for multiplying the same matrices.' },
+  { title: '0/1 knapsack', paradigm: 'Branch and bound', structure: 'Search trees', description: 'Skip a packing choice when its best possible result cannot win.' },
+  { title: 'Travelling salesperson', paradigm: 'Branch and bound', structure: 'Graphs and search trees', description: 'Follow a partial route and see when it can be ruled out.' },
+]

@@ -1,5 +1,7 @@
 # Visual direction
 
+The [design system](design-system.md) defines the current lesson UI. The notes below describe the earlier workbench exploration and remain useful for deciding which details belong in the full trace.
+
 Proposed direction: **a working notebook with a live diagram**. Put the input, the current decision and the consequences close enough to read together. The personality comes from the diagrams, the rhythm of a lesson and details that help someone see a change.
 
 ## Two spaces
