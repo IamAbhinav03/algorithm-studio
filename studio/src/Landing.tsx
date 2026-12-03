@@ -1,4 +1,5 @@
 import { ArrowRight, ArrowDownRight } from 'lucide-react'
+import { HeroSlats } from './HomeEffects'
 import './landing.css'
 
 function StructuresIllustration() {
@@ -49,8 +50,9 @@ export function Landing() {
   return (
     <div className="home">
       <section className="home-hero" aria-labelledby="home-heading">
+        <HeroSlats />
         <div className="home-hero-copy">
-          <h1 id="home-heading">Data structures<br />&amp; <em>algorithms.</em></h1>
+          <h1 id="home-heading">Data structures<br />&amp; algorithms.</h1>
           <p className="home-lede">Follow an algorithm one decision at a time. Change the input, see what happens to the data, and put what you learn into practice.</p>
           <div className="home-actions">
             <a className="home-primary" href="/lessons">Browse lessons <ArrowRight size={18} aria-hidden="true" /></a>
