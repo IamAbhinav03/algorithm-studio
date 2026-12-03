@@ -54,7 +54,7 @@ export function App() {
           </a>
           <nav aria-label="Main navigation" className="site-nav">
             <a href="/lessons" aria-current={path === '/lessons' ? 'page' : undefined}>Lessons</a>
-            {path === lessonPath && <a className="shell-jump" href="#run-heading">Jump to full run <ArrowDownRight size={14} aria-hidden="true" /></a>}
+            {(path === lessonPath || path === '/lessons/activity-selection') && <a className="shell-jump" href="#run-heading">Jump to full run <ArrowDownRight size={14} aria-hidden="true" /></a>}
             {demo ? (
               <div className="demo-session">
                 <span>Demo student</span>
@@ -77,6 +77,18 @@ export function App() {
           </section>
         )}
       </main>
+      <footer className="site-footer">
+        <div className="shell footer-line">
+          <div>
+            <a className="brand" href="/"><img src="/mark.svg" alt="" width="28" height="28" /> Algorithm Studio</a>
+            <p>Ashoka University · Team Em_Dash</p>
+          </div>
+          <nav aria-label="Footer navigation">
+            <a href="/lessons">Lessons</a>
+            <a href="/#how">How it works</a>
+          </nav>
+        </div>
+      </footer>
     </>
   )
 }
