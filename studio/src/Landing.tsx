@@ -1,4 +1,5 @@
 import { ArrowRight, ArrowDownRight } from 'lucide-react'
+import { lessons } from './lesson-catalogue'
 import './landing.css'
 
 function StructuresIllustration() {
@@ -71,11 +72,20 @@ export function Landing() {
 
       <section className="home-library" id="lessons" aria-labelledby="library-heading">
         <div className="home-library-heading"><h2 id="library-heading">Lessons</h2></div>
-        <a className="home-lesson" href="/lessons/merge-sort">
-          <div className="home-lesson-mark" aria-hidden="true"><span>4</span><span>2</span><span>7</span><span>2</span></div>
-          <div className="home-lesson-copy"><span>Divide and conquer</span><h3>Merge sort</h3><p>Split a list and see how its pieces come back together.</p></div>
-          <span className="home-lesson-open">Open lesson <ArrowRight size={19} aria-hidden="true" /></span>
-        </a>
+        <ul className="home-lesson-list">
+          {lessons.filter(lesson => lesson.href).map(lesson => (
+            <li key={lesson.href}>
+              <a className="home-lesson" href={lesson.href}>
+                <div className="home-lesson-copy">
+                  <span>{lesson.paradigm} · {lesson.structure}</span>
+                  <h3>{lesson.title}</h3>
+                  <p>{lesson.description}</p>
+                </div>
+                <span className="home-lesson-open">Open lesson <ArrowRight size={19} aria-hidden="true" /></span>
+              </a>
+            </li>
+          ))}
+        </ul>
         <a className="home-text-link home-catalogue-link" href="/lessons">View the full catalogue <ArrowRight size={16} aria-hidden="true" /></a>
       </section>
     </div>

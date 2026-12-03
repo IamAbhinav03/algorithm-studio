@@ -11,7 +11,7 @@ export type CatalogueLesson = {
 
 export const lessons: CatalogueLesson[] = [
   { title: 'Merge sort', paradigm: 'Divide and conquer', structure: 'Arrays', description: 'Follow a value through the split and merge. See what happens when two values tie.', href: '/lessons/merge-sort' },
-  { title: 'Quicksort', paradigm: 'Divide and conquer', structure: 'Arrays', description: 'Choose a pivot and follow how it divides the list.', href: '/lessons/quicksort' },
+  { title: 'Quicksort', paradigm: 'Divide and conquer', structure: 'Arrays', description: 'Use the last value as the pivot and step through the comparisons and swaps.', href: '/lessons/quicksort' },
   { title: 'Activity selection', paradigm: 'Greedy algorithms', structure: 'Intervals', description: 'Fit as many non-overlapping activities as you can into a schedule.' },
   { title: 'Fractional knapsack', paradigm: 'Greedy algorithms', structure: 'Arrays', description: 'Choose what to pack when you can take part of an item.' },
   { title: '0/1 knapsack', paradigm: 'Dynamic programming', structure: 'Tables', description: 'Build a table of the best value for each capacity.' },
