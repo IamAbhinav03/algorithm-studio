@@ -32,10 +32,34 @@ function MergeArtwork() {
   )
 }
 
+function LessonArtwork({ lesson }: { lesson: CatalogueLesson }) {
+  if (lesson.href === '/lessons/merge-sort') return <MergeArtwork />
+  return (
+    <div className="catalogue-art" aria-hidden="true">
+      <svg viewBox="0 0 230 150" className="catalogue-art-tiles">
+        {lesson.href === '/lessons/quicksort' ? <>
+          {[4, 2, 7, 3].map((value, index) => <g key={index} transform={'translate(' + (52 + index * 42) + ',72)'}>
+            <g className={index === 3 ? 'catalogue-art-output' : undefined}><rect x="-17" y="-16" width="34" height="32" rx="4"/><text y="7">{value}</text></g>
+          </g>)}
+          <path className="catalogue-art-path" d="M178 95v18m-4-4 4 4 4-4"/>
+        </> : lesson.paradigm === 'Greedy algorithms' ? <>
+          <path className="catalogue-art-path" d="M43 112h151"/>
+          <rect x="49" y="42" width="85" height="19" rx="4" style={{fill:'var(--left)'}}/>
+          <rect x="104" y="73" width="81" height="19" rx="4" style={{fill:'var(--right)'}}/>
+        </> : <>
+          {[0, 0, 3, 0, 4, 7].map((value, index) => <g key={index} transform={'translate(' + (73 + index % 3 * 42) + ',' + (55 + Math.floor(index / 3) * 38) + ')'} className={index === 5 ? 'catalogue-art-output' : undefined}>
+            <rect x="-17" y="-16" width="34" height="32" rx="4"/><text y="7">{value}</text>
+          </g>)}
+        </>}
+      </svg>
+    </div>
+  )
+}
+
 function FeaturedLesson({ lesson }: { lesson: CatalogueLesson }) {
   return (
     <article className="catalogue-feature">
-      <MergeArtwork />
+      <LessonArtwork lesson={lesson} />
       <div className="catalogue-feature-copy">
         <p className="catalogue-meta">{lesson.paradigm} <span aria-hidden="true">·</span> {lesson.structure}</p>
         <h3>{lesson.title}</h3>
