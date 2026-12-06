@@ -11,7 +11,7 @@ def client(monkeypatch):
     monkeypatch.setenv('STUDIO_DATABASE_URL',url)
     monkeypatch.setenv('STUDIO_ENABLE_FIXTURES','true')
     with connect() as conn:
-        conn.execute('DROP TABLE IF EXISTS fixture_seeds, feedback, attempts, publications, challenges, role_requests, roles, users CASCADE')
+        conn.execute('DROP TABLE IF EXISTS resources, reward_preferences, fixture_seeds, feedback, attempts, publications, challenges, role_requests, roles, users CASCADE')
     setup(); setup()
     return TestClient(app)
 
@@ -58,3 +58,30 @@ def test_sample_and_feedback(client):
     assert client.post(feedback,headers=staff,json={'text':'Good work'}).status_code==201
     assert client.get('/api/attempts/sample/feedback',headers=student).json()['items'][0]['text']=='Good work'
     assert client.get('/api/attempts/sample/feedback',headers={'X-Studio-Actor':'student-2'}).status_code==404
+
+
+def test_resources_and_rewards(client,monkeypatch,tmp_path):
+    from app.seed_sample import seed
+    seed(); challenge=client.get('/api/challenges').json()['items'][0]
+    student={'X-Studio-Actor':'student'}; staff={'X-Studio-Actor':'professor'}
+    path=f"/api/challenges/{challenge['id']}/attempts"
+    client.post(path,headers=student,json={'submission_id':'pdf','publication_id':challenge['publication_id'],'answer':[2,2,4,7]})
+    monkeypatch.setenv('STUDIO_RESOURCE_DIR',str(tmp_path))
+    pdf=b'%PDF-1.4\nexample\n%%EOF\n'; headers={**student,'Content-Type':'application/pdf'}
+    upload=client.post('/api/attempts/pdf/resources',headers=headers,content=pdf)
+    assert upload.status_code==201
+    resource_id=upload.json()['id']
+    assert client.get('/api/attempts/pdf/resources',headers=student).json()['items'][0]['id']==resource_id
+    assert client.get(f'/api/resources/{resource_id}',headers=student).content==pdf
+    assert client.get(f'/api/resources/{resource_id}',headers={'X-Studio-Actor':'student-2'}).status_code==403
+    assert client.get(f'/api/resources/{resource_id}',headers=staff).content==pdf
+    assert client.post('/api/attempts/pdf/resources',headers=headers,content=b'bad').status_code==422
+    monkeypatch.setenv('STUDIO_PDF_MAX_BYTES','3')
+    assert client.post('/api/attempts/pdf/resources',headers=headers,content=pdf).status_code==413
+    assert client.get(f"/api/challenges/{challenge['id']}/rankings",headers=student).status_code==404
+    monkeypatch.setenv('STUDIO_ENABLE_REWARDS','true')
+    ranking=f"/api/challenges/{challenge['id']}/rankings"
+    assert client.get(ranking,headers=student).json()['items']==[]
+    client.put('/api/me/rewards',headers=student,json={'visible':True,'display_name':'Learner'})
+    assert client.get(ranking,headers=student).json()['items'][0]['display_name']=='Learner'
+    assert len(client.get('/api/achievements',headers=student).json()['items'])==1
