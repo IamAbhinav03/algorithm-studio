@@ -10,6 +10,7 @@ param postgresAppPassword string
 param bootstrapEnabled bool
 
 param postgresZone string
+param postgresLocation string
 
 param alertEmail string
 
@@ -18,6 +19,8 @@ var prefix = 'astudio'
 var appSubnetName = 'app-integration'
 var databaseSubnetName = 'postgres'
 var endpointSubnetName = 'private-endpoints'
+var remoteDatabase = postgresLocation != location
+var postgresRegionalSuffix = remoteDatabase ? '-isc' : ''
 var postgresAdmin = 'studio_bootstrap'
 var databaseName = 'algorithm_studio'
 var containerName = 'practice-pdfs'
@@ -100,9 +103,72 @@ resource zoneLinks 'Microsoft.Network/privateDnsZones/virtualNetworkLinks@2024-0
   dependsOn: [zones[index]]
 }]
 
+resource databaseNetwork 'Microsoft.Network/virtualNetworks@2024-05-01' = if (remoteDatabase) {
+  name: '${prefix}-database-vnet'
+  location: postgresLocation
+  tags: tags
+  properties: {
+    addressSpace: { addressPrefixes: ['10.42.1.0/27'] }
+    subnets: [
+      {
+        name: databaseSubnetName
+        properties: {
+          addressPrefix: '10.42.1.0/27'
+          delegations: [
+            {
+              name: 'postgres-flexible-server'
+              properties: { serviceName: 'Microsoft.DBforPostgreSQL/flexibleServers' }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}
+
+resource remoteDatabaseSubnet 'Microsoft.Network/virtualNetworks/subnets@2024-05-01' existing = if (remoteDatabase) {
+  parent: databaseNetwork
+  name: databaseSubnetName
+}
+
+resource databaseDnsLink 'Microsoft.Network/privateDnsZones/virtualNetworkLinks@2024-06-01' = if (remoteDatabase) {
+  name: '${dnsZoneNames[0]}/database-network'
+  location: 'global'
+  properties: {
+    registrationEnabled: false
+    virtualNetwork: { id: databaseNetwork!.id }
+  }
+  dependsOn: [zones[0]]
+}
+
+resource appToDatabase 'Microsoft.Network/virtualNetworks/virtualNetworkPeerings@2024-05-01' = if (remoteDatabase) {
+  parent: network
+  name: 'app-to-database'
+  properties: {
+    remoteVirtualNetwork: { id: databaseNetwork!.id }
+    allowVirtualNetworkAccess: true
+    allowForwardedTraffic: false
+    allowGatewayTransit: false
+    useRemoteGateways: false
+  }
+}
+
+resource databaseToApp 'Microsoft.Network/virtualNetworks/virtualNetworkPeerings@2024-05-01' = if (remoteDatabase) {
+  parent: databaseNetwork
+  name: 'database-to-app'
+  properties: {
+    remoteVirtualNetwork: { id: network.id }
+    allowVirtualNetworkAccess: true
+    allowForwardedTraffic: false
+    allowGatewayTransit: false
+    useRemoteGateways: false
+  }
+  dependsOn: [appToDatabase]
+}
+
 resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
-  name: '${prefix}-pg-${suffix}'
-  location: location
+  name: '${prefix}-pg-${suffix}${postgresRegionalSuffix}'
+  location: postgresLocation
   tags: tags
   sku: { name: 'Standard_B1ms', tier: 'Burstable' }
   properties: {
@@ -125,12 +191,12 @@ resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
       autoGrow: 'Disabled'
     }
     network: {
-      delegatedSubnetResourceId: databaseSubnet.id
+      delegatedSubnetResourceId: remoteDatabase ? remoteDatabaseSubnet!.id : databaseSubnet.id
       privateDnsZoneArmResourceId: zones[0].id
       publicNetworkAccess: 'Disabled'
     }
   }
-  dependsOn: [zoneLinks[0]]
+  dependsOn: [zoneLinks[0], databaseDnsLink]
 }
 
 resource database 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2024-08-01' = {
@@ -328,7 +394,7 @@ module storageWarning 'storage-warning.bicep' = {
   name: 'postgres-storage-warning'
   params: {
     postgresId: postgres.id
-    location: location
+    location: postgresLocation
     alertEmail: alertEmail
   }
 }
