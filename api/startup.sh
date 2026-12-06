@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -eu
 
+if [[ -d vendor ]]; then
+    export PYTHONPATH="${PWD}/vendor${PYTHONPATH:+:${PYTHONPATH}}"
+fi
+
 if [[ -n "${STUDIO_BOOTSTRAP_DATABASE_URL:-}" ]]; then
     python -m app.bootstrap_azure
     unset STUDIO_BOOTSTRAP_DATABASE_URL

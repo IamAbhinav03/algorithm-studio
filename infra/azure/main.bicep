@@ -18,6 +18,10 @@ param bootstrapEnabled bool = false
 @allowed(['', '1', '2', '3'])
 param postgresZone string = ''
 
+@description('Region for PostgreSQL. The public web app stays in Central India.')
+@allowed(['centralindia', 'indiasouthcentral'])
+param postgresLocation string = 'centralindia'
+
 @description('Optional email for the database storage warning. The Azure Monitor warning is always created.')
 param alertEmail string = ''
 
@@ -46,6 +50,7 @@ module workload 'workload.bicep' = if (approvedTarget) {
     postgresAppPassword: postgresAppPassword
     bootstrapEnabled: bootstrapEnabled
     postgresZone: postgresZone
+    postgresLocation: postgresLocation
     alertEmail: alertEmail
   }
 }
