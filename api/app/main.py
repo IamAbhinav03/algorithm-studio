@@ -3,12 +3,12 @@ from pathlib import Path
 from uuid import uuid4
 from typing import Literal
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from psycopg.types.json import Jsonb
-from .db import connect
+from .db import DatabaseUnavailable, connect
 from .auth import Identity, actor, request_identity, router as auth_router
 
 from .resource_files import delete_pdf, download_pdf, save_pdf
@@ -22,6 +22,11 @@ app = FastAPI(
     openapi_url=None if has_site else '/openapi.json',
 )
 app.include_router(auth_router)
+
+
+@app.exception_handler(DatabaseUnavailable)
+async def database_unavailable(request: Request, error: DatabaseUnavailable):
+    return JSONResponse({'detail': 'Practice data is temporarily unavailable.'}, status_code=503)
 
 @app.middleware('http')
 async def api_response_headers(request: Request, call_next):

@@ -48,3 +48,17 @@ def test_private_blob_adapter_uses_configured_container(monkeypatch):
     with pytest.raises(HTTPException) as missing:
         resource_files.download_pdf('pdf-id')
     assert missing.value.status_code == 404
+
+
+
+def test_public_practice_reports_missing_database(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    monkeypatch.delenv('STUDIO_DATABASE_URL', raising=False)
+    with TestClient(app) as client:
+        assert client.get('/health').status_code == 200
+        response = client.get('/api/challenges')
+        assert response.status_code == 503
+        assert response.json()['detail'] == 'Practice data is temporarily unavailable.'

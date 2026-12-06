@@ -9,6 +9,8 @@ param postgresAppPassword string
 
 param bootstrapEnabled bool
 
+param postgresZone string
+
 param alertEmail string
 
 var suffix = uniqueString(subscription().subscriptionId, resourceGroup().id)
@@ -104,6 +106,7 @@ resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
   tags: tags
   sku: { name: 'Standard_B1ms', tier: 'Burstable' }
   properties: {
+    availabilityZone: empty(postgresZone) ? null : postgresZone
     version: '16'
     administratorLogin: postgresAdmin
     administratorLoginPassword: postgresAdminPassword
