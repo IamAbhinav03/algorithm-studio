@@ -1,5 +1,6 @@
+import { StepControls } from './StepControls'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowDownRight, ArrowLeft, ArrowRight } from 'lucide-react'
+import { ArrowDownRight, ArrowRight } from 'lucide-react'
 import './activity.css'
 
 type Activity = { start: number; end: number; id: number }
@@ -193,11 +194,7 @@ export function Activity() {
                 <p className="activity-kept">{index === decisions.length - 1 ? 'Total kept' : 'Kept so far'} <strong>{kept}</strong></p>
               </div>
             </div>
-            <div className="activity-controls" role="group" aria-label="Schedule steps">
-              <button type="button" onClick={() => setIndex(index - 1)} disabled={index === 0}><ArrowLeft size={17} aria-hidden="true" /> Back</button>
-              <button type="button" className="activity-primary" onClick={() => setIndex(index + 1)} disabled={index === decisions.length - 1}>Next <ArrowRight size={17} aria-hidden="true" /></button>
-              <button type="button" onClick={() => setIndex(0)}>Restart</button>
-            </div>
+            <StepControls count={decisions.length} cursor={index} seek={setIndex} label="Schedule steps" />
           </div>
         ) : <p className="activity-run-status" role={runError ? 'alert' : 'status'}>{runError || 'Preparing the schedule…'}</p>}
       </section>
