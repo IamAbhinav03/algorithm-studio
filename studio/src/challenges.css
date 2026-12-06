@@ -1,0 +1,23 @@
+.challenge-workspace { padding-block: clamp(32px, 5vw, 70px) var(--section-gap); }
+.challenge-workspace h1 { font-size: clamp(42px, 7vw, 84px); overflow-wrap: anywhere; }
+.practice-bar, .practice-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 22px; }
+.practice-bar { justify-content: space-between; border-bottom: 1px solid var(--rule); padding-bottom: 16px; margin-bottom: 34px; }
+.practice-bar nav { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.practice-bar a { color: var(--action-deep); text-underline-offset: 4px; font-weight: 650; }
+.practice-bar label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
+.practice-bar select, .challenge-field :is(input, textarea) { min-height: var(--control-height); border: 1px solid #9da6c1; border-radius: var(--control-radius); color: var(--ink); background: white; padding: 8px 10px; max-width: 100%; }
+.challenge-note { color: var(--muted); max-width: 55ch; font-size: 18px; }
+.challenge-meta { color: var(--action-deep); font: 500 13px var(--mono); }
+.challenge-stack { list-style: none; padding: 0; display: grid; gap: 18px; }
+.challenge-columns { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 22px; align-items: start; }
+.challenge-card { border: 1px solid var(--rule); border-radius: 12px; padding: clamp(16px, 4vw, 30px); background: #fffdf8; overflow-wrap: anywhere; }
+.challenge-card h2 { margin: 0 0 10px; font: 590 clamp(23px, 4vw, 36px)/1.08 var(--display); letter-spacing: -.035em; }
+.challenge-form, .challenge-field { display: grid; gap: 10px; }
+.challenge-field { font-weight: 650; max-width: 560px; }
+.challenge-field textarea { resize: vertical; min-height: 82px; }
+.challenge-form p { margin: 0; }
+.challenge-form fieldset { min-width: 0; display: grid; gap: 12px; border: 1px solid var(--rule); border-radius: 7px; }
+.practice-action { min-height: var(--control-height); width: fit-content; border: 1px solid var(--action); border-radius: var(--control-radius); background: var(--action); color: white; font-weight: 700; padding: 8px 14px; }
+.practice-action:hover:not(:disabled) { background: var(--action-deep); }
+.challenge-error { color: var(--error); }
+@media (max-width: 740px) { .challenge-columns { grid-template-columns: minmax(0, 1fr); } }

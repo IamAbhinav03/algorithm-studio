@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { ArrowDownRight } from 'lucide-react'
 import { Catalogue } from './Catalogue'
+import { ChallengeWorkspace } from './ChallengeWorkspace'
 import { Landing } from './Landing'
 import { Lesson } from './Lesson'
 import { SignIn } from './SignIn'
@@ -29,10 +30,11 @@ export function App() {
   const [demo, setDemo] = useState(() => sessionStorage.getItem(demoKey) === 'active')
   const lesson = lessonRoutes.get(path)
   const LessonPage = lesson?.Page
+  const practicePage = /^\/challenges(?:\/[^/]+)?$/.test(path) || ['/practice/history', '/practice/teaching', '/practice/access'].includes(path)
 
   useEffect(() => {
-    document.title = lesson ? lesson.title + ' · Algorithm Studio' : titles[path] ?? 'Page not found · Algorithm Studio'
-  }, [lesson, path])
+    document.title = lesson ? lesson.title + ' · Algorithm Studio' : titles[path] ?? (practicePage ? 'Practice · Algorithm Studio' : 'Page not found · Algorithm Studio')
+  }, [lesson, path, practicePage])
 
   function enterDemo() {
     sessionStorage.setItem(demoKey, 'active')
@@ -68,7 +70,7 @@ export function App() {
       </header>
 
       <main id="main-content" tabIndex={-1}>
-        {path === '/' ? <Landing /> : path === '/lessons' ? <Catalogue /> : LessonPage ? <LessonPage /> : path === '/sign-in' ? (
+        {path === '/' ? <Landing /> : path === '/lessons' ? <Catalogue /> : LessonPage ? <LessonPage /> : practicePage ? <ChallengeWorkspace path={path} /> : path === '/sign-in' ? (
           <SignIn onDemo={enterDemo} />
         ) : (
           <section className="shell missing-page">
@@ -85,6 +87,7 @@ export function App() {
           </div>
           <nav aria-label="Footer navigation">
             <a href="/lessons">Lessons</a>
+            <a href="/challenges">Challenges</a>
             <a href="/#how">How it works</a>
           </nav>
         </div>
