@@ -350,6 +350,17 @@ function Access({ actor }: { actor: Actor }) {
   const result = useRequest<{ items: RoleRequest[] }>(actor, '/role-requests', refresh)
   const [feedback, setFeedback] = useState('')
   const [busy, setBusy] = useState(false)
+  const [user, setUser] = useState<Actor>('student')
+  const [role, setRole] = useState<'ta' | 'professor'>('ta')
+  async function changeRole(method: 'POST' | 'DELETE') {
+    if (!window.confirm((method === 'POST' ? 'Grant ' : 'Remove ') + role + ' access for ' + user + '?')) return
+    setBusy(true)
+    try {
+      await request(actor, '/users/' + user + '/roles/' + role, method)
+      setFeedback(method === 'POST' ? 'Teaching access granted.' : 'Teaching access removed.')
+    } catch (failure) { setFeedback(failure instanceof Error ? failure.message : 'Could not change access.') }
+    finally { setBusy(false) }
+  }
   async function decide(id: string, decision: string) {
     if (!window.confirm('Confirm this role decision?')) return
     setBusy(true)
@@ -372,6 +383,24 @@ function Access({ actor }: { actor: Actor }) {
             </div>}
           </li>
         ))}</ul> : <p>No role requests.</p>}</Result>
+      </section>
+      <section className="challenge-card practice-extra">
+        <h2>Teaching roles</h2>
+        <div className="practice-actions">
+          <label className="challenge-field">Fixture user
+            <select value={user} onChange={event => {
+              const next = fixtureActors.find(value => value === event.target.value)
+              if (next) setUser(next)
+            }}>{fixtureActors.map(value => <option key={value}>{value}</option>)}</select>
+          </label>
+          <label className="challenge-field">Role
+            <select value={role} onChange={event => setRole(event.target.value === 'professor' ? 'professor' : 'ta')}>
+              <option value="ta">TA</option><option value="professor">Professor</option>
+            </select>
+          </label>
+          <button className="practice-action" disabled={busy} onClick={() => void changeRole('POST')}>Grant role</button>
+          <button className="text-action" disabled={busy} onClick={() => void changeRole('DELETE')}>Remove role</button>
+        </div>
         {feedback && <p role="status">{feedback}</p>}
       </section>
     </>
