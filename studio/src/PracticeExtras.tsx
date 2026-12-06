@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { request, RequestError, type Actor, type Receipt } from './challenge-api'
+import { authHeaders, request, RequestError, type Actor, type Receipt } from './challenge-api'
 
 type Resource = { id: string; filename: string; size: number }
 type Feedback = { id: number; text: string; author_id: string }
@@ -38,9 +38,9 @@ export function PracticeResources({ actor, path, upload = false }: { actor: Acto
     setMessage('')
     setBusy(true)
     try {
-      const response = await fetch('/api' + path, { method: 'POST', body: file, headers: {
-        'X-Studio-Actor': actor, 'Content-Type': 'application/pdf',
-      } })
+      const headers = authHeaders(actor, 'POST')
+      headers.set('Content-Type', 'application/pdf')
+      const response = await fetch('/api' + path, { method: 'POST', body: file, headers })
       if (!response.ok) throw new Error((await response.json().catch(() => null))?.detail ?? 'The upload failed.')
       form.reset()
       setRevision(value => value + 1)
@@ -52,7 +52,7 @@ export function PracticeResources({ actor, path, upload = false }: { actor: Acto
   async function download(resource: Resource) {
     setError('')
     try {
-      const response = await fetch('/api/resources/' + resource.id, { headers: { 'X-Studio-Actor': actor } })
+      const response = await fetch('/api/resources/' + resource.id, { headers: authHeaders(actor) })
       if (!response.ok) throw new Error('This PDF could not be opened.')
       const url = URL.createObjectURL(await response.blob())
       const link = document.createElement('a')

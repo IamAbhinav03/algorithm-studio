@@ -14,10 +14,10 @@ import { Fractional } from './Fractional'
 import { MatrixChain } from './MatrixChain'
 import { KnapsackBnb } from './KnapsackBnb'
 import { TravellingSalesperson } from './TravellingSalesperson'
+import { request, type Profile } from './challenge-api'
 import './shell.css'
 
 const lessonPath = '/lessons/merge-sort'
-const demoKey = 'algorithm-studio.demo-student'
 const titles: Record<string, string> = {
   '/': 'Algorithm Studio',
   '/lessons': 'Lessons · Algorithm Studio',
@@ -38,7 +38,8 @@ const lessonRoutes = new Map([
 
 export function App() {
   const path = window.location.pathname.replace(/\/+$/, '') || '/'
-  const [demo, setDemo] = useState(() => sessionStorage.getItem(demoKey) === 'active')
+  const [profile, setProfile] = useState<Profile>()
+  const [signOutError, setSignOutError] = useState(false)
   const lesson = lessonRoutes.get(path)
   const LessonPage = lesson?.Page
   const practicePage = /^\/challenges(?:\/[^/]+)?$/.test(path) || /^\/practice\/history(?:\/[^/]+)?$/.test(path) || ['/practice/teaching', '/practice/access'].includes(path)
@@ -47,14 +48,20 @@ export function App() {
     document.title = lesson ? lesson.title + ' · Algorithm Studio' : titles[path] ?? (practicePage ? 'Practice · Algorithm Studio' : 'Page not found · Algorithm Studio')
   }, [lesson, path, practicePage])
 
-  function enterDemo() {
-    sessionStorage.setItem(demoKey, 'active')
-    window.location.assign(lessonPath)
-  }
+  useEffect(() => {
+    let active = true
+    request<Profile>(null, '/me').then(user => { if (active) setProfile(user) }, () => {})
+    return () => { active = false }
+  }, [])
 
-  function leaveDemo() {
-    sessionStorage.removeItem(demoKey)
-    setDemo(false)
+  async function signOut() {
+    setSignOutError(false)
+    try {
+      await request(null, '/auth/logout', 'POST')
+      window.location.assign('/sign-in')
+    } catch {
+      setSignOutError(true)
+    }
   }
 
   return (
@@ -68,21 +75,22 @@ export function App() {
           <nav aria-label="Main navigation" className="site-nav">
             <a href="/lessons" aria-current={path === '/lessons' ? 'page' : undefined}>Lessons</a>
             {(path === lessonPath || path === '/lessons/activity-selection') && <a className="shell-jump" href="#run-heading">Jump to full run <ArrowDownRight size={14} aria-hidden="true" /></a>}
-            {demo ? (
+            {profile ? (
               <div className="demo-session">
-                <span>Demo student</span>
-                <button type="button" className="shell-account" onClick={leaveDemo}>Exit demo</button>
+                <span className="session-name">{profile.name}</span>
+                <button type="button" className="shell-account" onClick={() => void signOut()}>Sign out</button>
               </div>
             ) : (
               <a className="shell-account" href="/sign-in" aria-current={path === '/sign-in' ? 'page' : undefined}>Sign in</a>
             )}
           </nav>
         </div>
+        {signOutError && <p role="alert" className="shell sign-in-error">Could not sign out. Try again.</p>}
       </header>
 
       <main id="main-content" tabIndex={-1}>
         {path === '/' ? <Landing /> : path === '/lessons' ? <Catalogue /> : path === '/compare' ? <Comparison /> : LessonPage && lesson ? <><LessonContents title={lesson.title} /><LessonPage /><LessonGuide path={path} /></> : practicePage ? <ChallengeWorkspace path={path} /> : path === '/sign-in' ? (
-          <SignIn onDemo={enterDemo} />
+          <SignIn />
         ) : (
           <section className="shell missing-page">
             <h1>Page not found.</h1>

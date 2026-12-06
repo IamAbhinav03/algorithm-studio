@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowRight } from 'lucide-react'
-import { fixtureActors, parseIntegers, request, RequestError, type Actor, type Case, type Challenge, type Draft, type Profile, type Receipt } from './challenge-api'
+import { fixtureActors, parseIntegers, request, RequestError, type Actor, type AuthMethods, type FixtureActor, type Case, type Challenge, type Draft, type Profile, type Receipt } from './challenge-api'
 import { ChallengeRankings, PracticeAchievements, PracticeResources, TeachingFeedback, StudentFeedback } from './PracticeExtras'
 import { readStrategy, runPublicExample, starterCode } from './challenge-program'
 import './challenges.css'
@@ -8,18 +8,23 @@ import './challenges.css'
 function useRequest<T>(actor: Actor, path: string, refresh = 0) {
   const [data, setData] = useState<T>()
   const [error, setError] = useState('')
+  const [status, setStatus] = useState<number>()
   useEffect(() => {
     let current = true
     setData(undefined)
     setError('')
+    setStatus(undefined)
     request<T>(actor, path).then(value => {
       if (current) setData(value)
     }, failure => {
-      if (current) setError(failure.message)
+      if (current) {
+        setError(failure.message)
+        setStatus(failure instanceof RequestError ? failure.status : undefined)
+      }
     })
     return () => { current = false }
   }, [actor, path, refresh])
-  return { data, error }
+  return { data, error, status }
 }
 
 function Result<T>({ data, error, children }: { data: T | undefined; error: string; children: (data: T) => ReactNode }) {
@@ -29,13 +34,16 @@ function Result<T>({ data, error, children }: { data: T | undefined; error: stri
 }
 
 export function ChallengeWorkspace({ path }: { path: string }) {
-  const [actor, setActor] = useState<Actor>(() => {
+  const [selectedFixture, setActor] = useState<FixtureActor>(() => {
     const saved = sessionStorage.getItem('studio.practice-actor')
     return fixtureActors.find(option => option === saved) ?? 'student'
   })
+  const methods = useRequest<AuthMethods>(null, '/auth/methods')
+  const actor = methods.data?.fixtures ? selectedFixture : null
   const profile = useRequest<Profile>(actor, '/me')
   const canTeach = profile.data?.roles.some(role => ['ta', 'professor', 'admin'].includes(role))
   const isAdmin = profile.data?.roles.includes('admin')
+  const signInHref = '/sign-in?' + new URLSearchParams({ next: path })
   const challengeId = path.match(/^\/challenges\/([^/]+)$/)?.[1]
   const attemptId = path.match(/^\/practice\/history\/([^/]+)$/)?.[1]
 
@@ -44,12 +52,12 @@ export function ChallengeWorkspace({ path }: { path: string }) {
       <div className="practice-bar">
         <nav aria-label="Practice workspace">
           <a href="/challenges">Challenges</a>
-          <a href="/practice/history">Attempt history</a>
+          {profile.data && <a href="/practice/history">Attempt history</a>}
           {canTeach && <a href="/practice/teaching">Teaching</a>}
           {isAdmin && <a href="/practice/access">Access</a>}
         </nav>
-        <label>Local test role
-          <select value={actor} onChange={event => {
+        {methods.data?.fixtures && (!profile.data || profile.data.fixture) && <label>Local test role
+          <select value={selectedFixture} onChange={event => {
             const selected = fixtureActors.find(option => option === event.target.value)
             if (selected) {
               sessionStorage.setItem('studio.practice-actor', selected)
@@ -58,15 +66,15 @@ export function ChallengeWorkspace({ path }: { path: string }) {
           }}>
             {fixtureActors.map(option => <option key={option}>{option}</option>)}
           </select>
-        </label>
+        </label>}
       </div>
-      {profile.error && <p role="status" className="challenge-note">The local practice service is unavailable. Check that the backend is running with test roles enabled.</p>}
+      {profile.error && profile.status !== 401 && <p role="status" className="challenge-note">The practice service is unavailable.</p>}
       {path === '/challenges' && <ChallengeList key={actor} actor={actor} />}
-      {challengeId && <ChallengeDetail key={actor + challengeId} actor={actor} id={challengeId} />}
-      {path === '/practice/history' && <History key={actor} actor={actor} />}
-      {attemptId && <AttemptDetail key={actor + attemptId} actor={actor} id={attemptId} />}
+      {challengeId && <ChallengeDetail key={(profile.data?.id ?? actor ?? 'visitor') + challengeId} actor={actor} id={challengeId} profile={profile.data} signInHref={signInHref} />}
+      {path === '/practice/history' && (profile.data ? <History key={profile.data.id} actor={actor} /> : profile.status === 401 && <a href={signInHref}>Sign in to view your attempts</a>)}
+      {attemptId && (profile.data ? <AttemptDetail key={profile.data.id + attemptId} actor={actor} id={attemptId} /> : profile.status === 401 && <a href={signInHref}>Sign in to view this attempt</a>)}
       {path === '/practice/teaching' && (canTeach ? <Teaching key={actor} actor={actor} /> : <p>Teaching access is required.</p>)}
-      {path === '/practice/access' && (isAdmin ? <Access key={actor} actor={actor} /> : <p>Administrator access is required.</p>)}
+      {path === '/practice/access' && (isAdmin ? <Access key={actor} actor={actor} fixture={!!profile.data?.fixture} /> : <p>Administrator access is required.</p>)}
     </div>
   )
 }
@@ -96,10 +104,10 @@ function ChallengeList({ actor }: { actor: Actor }) {
   )
 }
 
-function ChallengeDetail({ actor, id }: { actor: Actor; id: string }) {
+function ChallengeDetail({ actor, id, profile, signInHref }: { actor: Actor; id: string; profile?: Profile; signInHref: string }) {
   const [refresh, setRefresh] = useState(0)
   const result = useRequest<Challenge>(actor, '/challenges/' + encodeURIComponent(id), refresh)
-  const storage = 'studio.answer.' + actor + '.' + id
+  const storage = 'studio.answer.' + (profile?.id ?? actor ?? 'visitor') + '.' + id
   const [answer, setAnswer] = useState(() => localStorage.getItem(storage) ?? '')
   const [format, setFormat] = useState<'strategy' | 'examples'>('strategy')
   const [code, setCode] = useState(() => localStorage.getItem(storage + '.code') ?? starterCode)
@@ -226,7 +234,10 @@ function ChallengeDetail({ actor, id }: { actor: Actor; id: string }) {
             </div>}
             <div className="problem-actions">
               {format === 'strategy' && <button type="button" className="problem-run" disabled={busy} onClick={() => runExamples(challenge)}>Run examples</button>}
-              <button className="practice-action" disabled={busy}>{busy ? 'Submitting…' : 'Submit answer'}</button>
+              {profile?.roles.includes('student') ?
+                <button className="practice-action" disabled={busy}>{busy ? 'Submitting…' : 'Submit answer'}</button> :
+                !profile ? <a className="text-action" href={signInHref}>Sign in to submit</a> :
+                <p className="challenge-note">A student role is required to submit answers.</p>}
             </div>
             <div className="problem-output" aria-label="Test results">
               <h3>Test results</h3>
@@ -400,19 +411,22 @@ function DraftEditor({ actor, draft, onChange }: { actor: Actor; draft?: Draft; 
   )
 }
 
-type RoleRequest = { id: string; user_id?: string; status: string; reason?: string }
-function Access({ actor }: { actor: Actor }) {
+type RoleRequest = { id: string; user_id?: string; user_name?: string; status: string; reason?: string }
+function Access({ actor, fixture }: { actor: Actor; fixture: boolean }) {
   const [refresh, setRefresh] = useState(0)
   const result = useRequest<{ items: RoleRequest[] }>(actor, '/role-requests', refresh)
   const [feedback, setFeedback] = useState('')
   const [busy, setBusy] = useState(false)
-  const [user, setUser] = useState<Actor>('student')
+  const [user, setUser] = useState(fixture ? 'student' : '')
+  const [query, setQuery] = useState('')
+  const accounts = useRequest<{ items: { id: string; name: string; email: string }[] }>(actor, '/admin/accounts?' + new URLSearchParams({ q: query }))
+  const accountOptions = fixture ? fixtureActors.map(id => ({ id, name: id, email: '' })) : accounts.data?.items ?? []
   const [role, setRole] = useState<'ta' | 'professor'>('ta')
   async function changeRole(method: 'POST' | 'DELETE') {
-    if (!window.confirm((method === 'POST' ? 'Grant ' : 'Remove ') + role + ' access for ' + user + '?')) return
+    if (!user || !window.confirm((method === 'POST' ? 'Grant ' : 'Remove ') + role + ' access for ' + user + '?')) return
     setBusy(true)
     try {
-      await request(actor, '/users/' + user + '/roles/' + role, method)
+      await request(actor, '/users/' + encodeURIComponent(user) + '/roles/' + role, method)
       setFeedback(method === 'POST' ? 'Teaching access granted.' : 'Teaching access removed.')
     } catch (failure) { setFeedback(failure instanceof Error ? failure.message : 'Could not change access.') }
     finally { setBusy(false) }
@@ -432,7 +446,7 @@ function Access({ actor }: { actor: Actor }) {
       <h1>Access</h1>
       <section className="challenge-card"><h2>TA requests</h2>
         <Result {...result}>{({ items }) => items.length ? <ul>{items.map(entry => (
-          <li key={entry.id}><strong>{entry.user_id ?? entry.id}</strong><p>{entry.reason} · {entry.status}</p>
+          <li key={entry.id}><strong>{entry.user_name ?? entry.user_id ?? entry.id}</strong><p>{entry.reason} · {entry.status}</p>
             {entry.status === 'pending' && <div className="practice-actions">
               <button className="practice-action" disabled={busy} onClick={() => void decide(entry.id, 'approve')}>Approve</button>
               <button className="text-action" disabled={busy} onClick={() => void decide(entry.id, 'decline')}>Decline</button>
@@ -443,19 +457,22 @@ function Access({ actor }: { actor: Actor }) {
       <section className="challenge-card practice-extra">
         <h2>Teaching roles</h2>
         <div className="practice-actions">
-          <label className="challenge-field">Fixture user
-            <select value={user} onChange={event => {
-              const next = fixtureActors.find(value => value === event.target.value)
-              if (next) setUser(next)
-            }}>{fixtureActors.map(value => <option key={value}>{value}</option>)}</select>
+          {!fixture && <label className="challenge-field">Find registered users
+            <input type="search" value={query} onChange={event => { setQuery(event.target.value); setUser('') }} />
+          </label>}
+          <label className="challenge-field">{fixture ? 'Fixture user' : 'Registered user'}
+            <select value={user} onChange={event => setUser(event.target.value)}>
+              {!fixture && <option value="">Choose an account</option>}
+              {accountOptions.map(account => <option key={account.id} value={account.id}>{account.name}{account.email ? ' (' + account.email + ')' : ''}</option>)}
+            </select>
           </label>
           <label className="challenge-field">Role
             <select value={role} onChange={event => setRole(event.target.value === 'professor' ? 'professor' : 'ta')}>
               <option value="ta">TA</option><option value="professor">Professor</option>
             </select>
           </label>
-          <button className="practice-action" disabled={busy} onClick={() => void changeRole('POST')}>Grant role</button>
-          <button className="text-action" disabled={busy} onClick={() => void changeRole('DELETE')}>Remove role</button>
+          <button className="practice-action" disabled={busy || !user} onClick={() => void changeRole('POST')}>Grant role</button>
+          <button className="text-action" disabled={busy || !user} onClick={() => void changeRole('DELETE')}>Remove role</button>
         </div>
         {feedback && <p role="status">{feedback}</p>}
       </section>

@@ -1,11 +1,21 @@
 import os
 from typing import Literal
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
 from psycopg.types.json import Jsonb
 from .db import connect
+from .auth import Identity, actor, request_identity, router as auth_router
 
-app = FastAPI(title='Algorithm Studio local API')
+app = FastAPI(title='Algorithm Studio API')
+app.include_router(auth_router)
+
+@app.middleware('http')
+async def api_response_headers(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith('/api/'):
+        response.headers['Cache-Control'] = 'no-store'
+        response.headers['Referrer-Policy'] = 'no-referrer'
+    return response
 
 class Case(BaseModel):
     input: list[int] = Field(max_length=100)
@@ -29,17 +39,6 @@ class Submission(BaseModel):
     answer: list[int] | None = Field(default=None, max_length=100)
     answers: list[list[int]] | None = Field(default=None, max_length=100)
     strategy: Strategy | None = None
-
-def actor(cur, header):
-    if os.getenv('STUDIO_ENABLE_FIXTURES', '').lower() != 'true' or not header:
-        raise HTTPException(401, 'Fixture identity unavailable')
-    cur.execute('SELECT id,name FROM users WHERE id=%s', (header,))
-    user = cur.fetchone()
-    if not user: raise HTTPException(401, 'Unknown fixture identity')
-    cur.execute('SELECT role FROM roles WHERE user_id=%s ORDER BY role', (header,))
-    user['roles'] = [x['role'] for x in cur.fetchall()]
-    user['fixture'] = True
-    return user
 
 def require(user, *roles):
     if not set(user['roles']).intersection(roles): raise HTTPException(403, 'Access denied')
@@ -69,86 +68,99 @@ def receipt(row):
 def health(): return {'status':'ok'}
 
 @app.get('/api/me')
-def me(x_studio_actor: str | None = Header(default=None)):
-    with connect() as conn: return actor(conn.cursor(), x_studio_actor)
+def me(identity: Identity = Depends(request_identity)):
+    with connect() as conn: return actor(conn.cursor(), identity)
 
 @app.post('/api/role-requests', status_code=201)
-def request_role(x_studio_actor: str | None = Header(default=None)):
+def request_role(identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
-        user = actor(cur,x_studio_actor); require(user,'student')
+        user = actor(cur, identity); require(user,'student')
         cur.execute("INSERT INTO role_requests(user_id) VALUES (%s) ON CONFLICT (user_id) WHERE status='pending' DO NOTHING RETURNING *", (user['id'],))
         row = cur.fetchone()
         if not row: raise HTTPException(409, 'A request is already pending')
         return row
 
 @app.get('/api/role-requests')
-def list_requests(x_studio_actor: str | None = Header(default=None)):
+def list_requests(identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
-        user = actor(cur,x_studio_actor)
-        if 'admin' in user['roles']: cur.execute('SELECT * FROM role_requests ORDER BY id')
+        user = actor(cur, identity)
+        if 'admin' in user['roles']:
+            cur.execute('SELECT r.*,u.name AS user_name FROM role_requests r JOIN users u ON u.id=r.user_id ORDER BY r.id')
         else: cur.execute('SELECT * FROM role_requests WHERE user_id=%s ORDER BY id', (user['id'],))
         return {'items':cur.fetchall()}
 
 @app.post('/api/role-requests/{request_id}/{decision}')
-def decide(request_id: int, decision: Literal['approve','decline'], x_studio_actor: str | None = Header(default=None)):
+def decide(request_id: int, decision: Literal['approve','decline'], identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
-        require(actor(cur,x_studio_actor),'admin')
+        require(actor(cur, identity),'admin')
         cur.execute("UPDATE role_requests SET status=%s WHERE id=%s AND status='pending' RETURNING *", ('approved' if decision == 'approve' else 'declined',request_id))
         row = cur.fetchone()
         if not row: raise HTTPException(409,'Request not pending')
         if decision == 'approve': cur.execute("INSERT INTO roles VALUES (%s,'ta') ON CONFLICT DO NOTHING", (row['user_id'],))
         return row
 
-@app.post('/api/users/{user_id}/roles/{role}')
-def grant(user_id: str, role: Literal['ta','professor','admin'], x_studio_actor: str | None = Header(default=None)):
+@app.get('/api/admin/accounts')
+def list_accounts(q: str = '', identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
-        require(actor(cur,x_studio_actor),'admin')
+        user = actor(cur, identity)
+        require(user, 'admin')
+        cur.execute(
+            'SELECT u.id,u.name,i.email FROM auth_identities i JOIN users u ON u.id=i.user_id '
+            'WHERE strpos(lower(i.email),%s)>0 OR strpos(lower(u.name),%s)>0 ORDER BY i.email LIMIT 50',
+            (q.lower()[:150], q.lower()[:150]),
+        )
+        return {'items': cur.fetchall()}
+
+@app.post('/api/users/{user_id}/roles/{role}')
+def grant(user_id: str, role: Literal['ta','professor'], identity: Identity = Depends(request_identity)):
+    with connect() as conn, conn.cursor() as cur:
+        require(actor(cur, identity),'admin')
         cur.execute('SELECT id FROM users WHERE id=%s',(user_id,))
         if not cur.fetchone(): raise HTTPException(404,'User not found')
         cur.execute('INSERT INTO roles VALUES (%s,%s) ON CONFLICT DO NOTHING',(user_id,role))
         return {'user_id':user_id,'role':role,'granted':True}
 
 @app.delete('/api/users/{user_id}/roles/{role}')
-def revoke(user_id: str, role: Literal['ta','professor','admin'], x_studio_actor: str | None = Header(default=None)):
+def revoke(user_id: str, role: Literal['ta','professor'], identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
-        require(actor(cur,x_studio_actor),'admin')
+        require(actor(cur, identity),'admin')
         cur.execute('DELETE FROM roles WHERE user_id=%s AND role=%s',(user_id,role))
         return {'user_id':user_id,'role':role,'granted':False}
 
 @app.get('/api/staff/challenges')
-def staff_list(x_studio_actor: str | None = Header(default=None)):
+def staff_list(identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
-        user=actor(cur,x_studio_actor); require(user,'ta','professor','admin')
+        user=actor(cur, identity); require(user,'ta','professor','admin')
         if 'admin' in user['roles']: cur.execute('SELECT * FROM challenges ORDER BY id')
         else: cur.execute('SELECT * FROM challenges WHERE owner_id=%s ORDER BY id',(user['id'],))
         rows=cur.fetchall(); return {'items':[draft_out(cur,r) for r in rows]}
 
 @app.post('/api/staff/challenges', status_code=201)
-def create_draft(body: Draft, x_studio_actor: str | None = Header(default=None)):
+def create_draft(body: Draft, identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
-        user=actor(cur,x_studio_actor); require(user,'ta','professor','admin')
+        user=actor(cur, identity); require(user,'ta','professor','admin')
         cur.execute('INSERT INTO challenges(owner_id,draft) VALUES (%s,%s) RETURNING *',(user['id'],Jsonb(body.model_dump(exclude={'revision'}))))
         return draft_out(cur,cur.fetchone())
 
 @app.get('/api/staff/challenges/{challenge_id}')
-def read_draft(challenge_id: int, x_studio_actor: str | None = Header(default=None)):
+def read_draft(challenge_id: int, identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
-        user=actor(cur,x_studio_actor); require(user,'ta','professor','admin')
+        user=actor(cur, identity); require(user,'ta','professor','admin')
         return draft_out(cur,owned(cur,challenge_id,user))
 
 @app.put('/api/staff/challenges/{challenge_id}')
-def update_draft(challenge_id: int, body: Draft, x_studio_actor: str | None = Header(default=None)):
+def update_draft(challenge_id: int, body: Draft, identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
-        user=actor(cur,x_studio_actor); require(user,'ta','professor','admin')
+        user=actor(cur, identity); require(user,'ta','professor','admin')
         row=owned(cur,challenge_id,user,True)
         if body.revision != row['revision']: raise HTTPException(409,'Stale draft revision')
         cur.execute('UPDATE challenges SET draft=%s,revision=revision+1 WHERE id=%s RETURNING *',(Jsonb(body.model_dump(exclude={'revision'})),challenge_id))
         return draft_out(cur,cur.fetchone())
 
 @app.post('/api/staff/challenges/{challenge_id}/publish')
-def publish(challenge_id: int, body: Publish, x_studio_actor: str | None = Header(default=None)):
+def publish(challenge_id: int, body: Publish, identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
-        user=actor(cur,x_studio_actor); require(user,'ta','professor','admin')
+        user=actor(cur, identity); require(user,'ta','professor','admin')
         row=owned(cur,challenge_id,user,True)
         if row['revision'] != body.revision: raise HTTPException(409,'Stale draft revision')
         cases=row['draft']['cases']
@@ -201,9 +213,9 @@ def strategy_passes(values, strategy):
     return merge_sort(tokens) == sorted(tokens, key=lambda token:(token[0],token[1]))
 
 @app.post('/api/challenges/{challenge_id}/attempts')
-def submit(challenge_id: int, body: Submission, x_studio_actor: str | None = Header(default=None)):
+def submit(challenge_id: int, body: Submission, identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
-        user=actor(cur,x_studio_actor); require(user,'student')
+        user=actor(cur, identity); require(user,'student')
         if sum(value is not None for value in (body.answer, body.answers, body.strategy)) != 1:
             raise HTTPException(422,'Supply exactly one of answer, answers or strategy')
         if body.strategy is not None:
@@ -242,15 +254,15 @@ def submit(challenge_id: int, body: Submission, x_studio_actor: str | None = Hea
         return receipt(cur.fetchone())
 
 @app.get('/api/attempts')
-def attempts(x_studio_actor: str | None = Header(default=None)):
+def attempts(identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
-        user=actor(cur,x_studio_actor); cur.execute('SELECT * FROM attempts WHERE student_id=%s ORDER BY submission_id',(user['id'],))
+        user=actor(cur, identity); cur.execute('SELECT * FROM attempts WHERE student_id=%s ORDER BY submission_id',(user['id'],))
         return {'items':[receipt(r) for r in cur.fetchall()]}
 
 @app.get('/api/attempts/{submission_id}')
-def attempt(submission_id: str, x_studio_actor: str | None = Header(default=None)):
+def attempt(submission_id: str, identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
-        user=actor(cur,x_studio_actor); cur.execute('SELECT * FROM attempts WHERE student_id=%s AND submission_id=%s',(user['id'],submission_id)); row=cur.fetchone()
+        user=actor(cur, identity); cur.execute('SELECT * FROM attempts WHERE student_id=%s AND submission_id=%s',(user['id'],submission_id)); row=cur.fetchone()
         if not row: raise HTTPException(404,'Attempt not found')
         return receipt(row)
 
@@ -266,30 +278,30 @@ def staff_attempt(cur, user, student_id, submission_id):
     return row
 
 @app.get('/api/staff/attempts')
-def staff_attempts(x_studio_actor: str | None = Header(default=None)):
+def staff_attempts(identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
-        user=actor(cur,x_studio_actor); require(user,'ta','professor','admin')
+        user=actor(cur, identity); require(user,'ta','professor','admin')
         cur.execute('SELECT a.* FROM attempts a JOIN challenges c ON c.id=a.challenge_id WHERE c.owner_id=%s OR %s ORDER BY a.student_id,a.submission_id',(user['id'],'admin' in user['roles']))
         return {'items':[{'student_id':r['student_id'],**receipt(r)} for r in cur.fetchall()]}
 
 @app.post('/api/staff/attempts/{student_id}/{submission_id}/feedback', status_code=201)
-def add_feedback(student_id: str, submission_id: str, body: FeedbackInput, x_studio_actor: str | None = Header(default=None)):
+def add_feedback(student_id: str, submission_id: str, body: FeedbackInput, identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
-        user=actor(cur,x_studio_actor); staff_attempt(cur,user,student_id,submission_id)
+        user=actor(cur, identity); staff_attempt(cur,user,student_id,submission_id)
         cur.execute('INSERT INTO feedback(student_id,submission_id,author_id,text) VALUES (%s,%s,%s,%s) RETURNING id,text,author_id',(student_id,submission_id,user['id'],body.text))
         return cur.fetchone()
 
 @app.get('/api/staff/attempts/{student_id}/{submission_id}/feedback')
-def staff_feedback(student_id: str, submission_id: str, x_studio_actor: str | None = Header(default=None)):
+def staff_feedback(student_id: str, submission_id: str, identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
-        user=actor(cur,x_studio_actor); staff_attempt(cur,user,student_id,submission_id)
+        user=actor(cur, identity); staff_attempt(cur,user,student_id,submission_id)
         cur.execute('SELECT id,text,author_id FROM feedback WHERE student_id=%s AND submission_id=%s ORDER BY id',(student_id,submission_id))
         return {'items':cur.fetchall()}
 
 @app.get('/api/attempts/{submission_id}/feedback')
-def student_feedback(submission_id: str, x_studio_actor: str | None = Header(default=None)):
+def student_feedback(submission_id: str, identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
-        user=actor(cur,x_studio_actor)
+        user=actor(cur, identity)
         cur.execute('SELECT 1 FROM attempts WHERE student_id=%s AND submission_id=%s',(user['id'],submission_id))
         if not cur.fetchone(): raise HTTPException(404,'Attempt not found')
         cur.execute('SELECT id,text,author_id FROM feedback WHERE student_id=%s AND submission_id=%s ORDER BY id',(user['id'],submission_id))
@@ -348,9 +360,9 @@ async def save_resource(request, publication_id, student_id, submission_id):
         raise
 
 @app.post('/api/publications/{publication_id}/resources', status_code=201)
-async def upload_publication_resource(publication_id: int, request: Request, x_studio_actor: str | None = Header(default=None)):
+async def upload_publication_resource(publication_id: int, request: Request, identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
-        user=actor(cur,x_studio_actor); require(user,'ta','professor','admin'); publication_access(cur,publication_id,user,True)
+        user=actor(cur, identity); require(user,'ta','professor','admin'); publication_access(cur,publication_id,user,True)
     return await save_resource(request,publication_id,None,None)
 
 @app.get('/api/publications/{publication_id}/resources')
@@ -361,25 +373,25 @@ def list_publication_resources(publication_id: int):
         return {'items':[resource_meta(row) for row in cur.fetchall()]}
 
 @app.post('/api/attempts/{submission_id}/resources', status_code=201)
-async def upload_attempt_resource(submission_id: str, request: Request, x_studio_actor: str | None = Header(default=None)):
+async def upload_attempt_resource(submission_id: str, request: Request, identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
-        user=actor(cur,x_studio_actor); require(user,'student'); attempt_access(cur,user,user['id'],submission_id)
+        user=actor(cur, identity); require(user,'student'); attempt_access(cur,user,user['id'],submission_id)
     return await save_resource(request,None,user['id'],submission_id)
 
 @app.get('/api/attempts/{submission_id}/resources')
-def list_attempt_resources(submission_id: str, x_studio_actor: str | None = Header(default=None)):
+def list_attempt_resources(submission_id: str, identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
-        user=actor(cur,x_studio_actor); attempt_access(cur,user,user['id'],submission_id)
+        user=actor(cur, identity); attempt_access(cur,user,user['id'],submission_id)
         cur.execute('SELECT * FROM resources WHERE student_id=%s AND submission_id=%s ORDER BY id',(user['id'],submission_id))
         return {'items':[resource_meta(row) for row in cur.fetchall()]}
 
 @app.get('/api/resources/{resource_id}')
-def download_resource(resource_id: str, x_studio_actor: str | None = Header(default=None)):
+def download_resource(resource_id: str, identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
         cur.execute('SELECT * FROM resources WHERE id=%s',(resource_id,)); row=cur.fetchone()
         if not row: raise HTTPException(404,'Resource not found')
         if row['publication_id'] is not None: publication_access(cur,row['publication_id'])
-        else: attempt_access(cur,actor(cur,x_studio_actor),row['student_id'],row['submission_id'])
+        else: attempt_access(cur,actor(cur, identity),row['student_id'],row['submission_id'])
         path=resource_dir() / row['file_key']
         if not path.is_file(): raise HTTPException(404,'Resource file missing')
         return FileResponse(path,media_type='application/pdf',filename='Practice notes.pdf')
@@ -392,18 +404,18 @@ def rewards_enabled():
     if os.getenv('STUDIO_ENABLE_REWARDS','').lower() != 'true': raise HTTPException(404,'Not found')
 
 @app.put('/api/me/rewards')
-def set_rewards(body: RewardPreference, x_studio_actor: str | None = Header(default=None)):
+def set_rewards(body: RewardPreference, identity: Identity = Depends(request_identity)):
     rewards_enabled()
     with connect() as conn, conn.cursor() as cur:
-        user=actor(cur,x_studio_actor); require(user,'student')
+        user=actor(cur, identity); require(user,'student')
         cur.execute('INSERT INTO reward_preferences VALUES (%s,%s,%s) ON CONFLICT (student_id) DO UPDATE SET visible=EXCLUDED.visible,display_name=EXCLUDED.display_name',(user['id'],body.visible,body.display_name))
         return body.model_dump()
 
 @app.get('/api/challenges/{challenge_id}/rankings')
-def rankings(challenge_id: int, x_studio_actor: str | None = Header(default=None)):
+def rankings(challenge_id: int, identity: Identity = Depends(request_identity)):
     rewards_enabled()
     with connect() as conn, conn.cursor() as cur:
-        actor(cur,x_studio_actor)
+        actor(cur, identity)
         cur.execute('SELECT current_publication_id FROM challenges WHERE id=%s',(challenge_id,)); row=cur.fetchone()
         if not row or row['current_publication_id'] is None: raise HTTPException(404,'Challenge not found')
         publication_id=row['current_publication_id']
@@ -412,9 +424,9 @@ def rankings(challenge_id: int, x_studio_actor: str | None = Header(default=None
         return {'publication_id':publication_id,'rule':'Best local practice score; ties ordered by fixture ID. Only opted-in students appear.', 'items':items}
 
 @app.get('/api/achievements')
-def achievements(x_studio_actor: str | None = Header(default=None)):
+def achievements(identity: Identity = Depends(request_identity)):
     rewards_enabled()
     with connect() as conn, conn.cursor() as cur:
-        user=actor(cur,x_studio_actor); require(user,'student')
+        user=actor(cur, identity); require(user,'student')
         cur.execute("SELECT DISTINCT challenge_id,publication_id FROM attempts WHERE student_id=%s AND status='scored' AND score=100 ORDER BY challenge_id,publication_id",(user['id'],))
         return {'rule':'Earned for a 100% local practice score on a publication.', 'items':[{'challenge_id':r['challenge_id'],'publication_id':r['publication_id'],'achievement':'Perfect practice'} for r in cur.fetchall()]}
