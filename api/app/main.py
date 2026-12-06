@@ -1,12 +1,26 @@
 import os
+from pathlib import Path
+from uuid import uuid4
 from typing import Literal
 from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from psycopg.types.json import Jsonb
 from .db import connect
 from .auth import Identity, actor, request_identity, router as auth_router
 
-app = FastAPI(title='Algorithm Studio API')
+from .resource_files import delete_pdf, download_pdf, save_pdf
+
+site_dir = Path(__file__).resolve().parents[1] / 'site'
+has_site = (site_dir / 'index.html').is_file()
+app = FastAPI(
+    title='Algorithm Studio API',
+    docs_url=None if has_site else '/docs',
+    redoc_url=None if has_site else '/redoc',
+    openapi_url=None if has_site else '/openapi.json',
+)
 app.include_router(auth_router)
 
 @app.middleware('http')
@@ -307,20 +321,6 @@ def student_feedback(submission_id: str, identity: Identity = Depends(request_id
         cur.execute('SELECT id,text,author_id FROM feedback WHERE student_id=%s AND submission_id=%s ORDER BY id',(user['id'],submission_id))
         return {'items':cur.fetchall()}
 
-# Local private-file adapter. Files never use user-supplied paths or names.
-from pathlib import Path
-from uuid import uuid4
-from fastapi import Request
-from fastapi.responses import FileResponse
-
-
-def resource_dir():
-    value=os.getenv('STUDIO_RESOURCE_DIR')
-    if not value: raise HTTPException(503,'Resource storage is not configured')
-    path=Path(value).resolve()
-    path.mkdir(parents=True,exist_ok=True)
-    return path
-
 def resource_meta(row):
     return {'id':row['id'], 'publication_id':row['publication_id'], 'submission_id':row['submission_id'], 'size':row['size'], 'filename':'Practice notes.pdf'}
 
@@ -348,15 +348,15 @@ async def save_resource(request, publication_id, student_id, submission_id):
         data.extend(chunk)
         if len(data)>limit: raise HTTPException(413,'PDF exceeds configured size limit')
     if not data.startswith(b'%PDF-') or b'%%EOF' not in data[-1024:]: raise HTTPException(422,'Invalid PDF')
-    key=uuid4().hex; path=resource_dir() / key
+    key = uuid4().hex
+    await run_in_threadpool(save_pdf, key, bytes(data))
     try:
-        with path.open('xb') as f: f.write(data)
         with connect() as conn, conn.cursor() as cur:
             cur.execute('INSERT INTO resources(id,publication_id,student_id,submission_id,file_key,size) VALUES (%s,%s,%s,%s,%s,%s) RETURNING *',(key,publication_id,student_id,submission_id,key,len(data)))
             row=cur.fetchone()
         return resource_meta(row)
     except Exception:
-        path.unlink(missing_ok=True)
+        await run_in_threadpool(delete_pdf, key)
         raise
 
 @app.post('/api/publications/{publication_id}/resources', status_code=201)
@@ -392,9 +392,7 @@ def download_resource(resource_id: str, identity: Identity = Depends(request_ide
         if not row: raise HTTPException(404,'Resource not found')
         if row['publication_id'] is not None: publication_access(cur,row['publication_id'])
         else: attempt_access(cur,actor(cur, identity),row['student_id'],row['submission_id'])
-        path=resource_dir() / row['file_key']
-        if not path.is_file(): raise HTTPException(404,'Resource file missing')
-        return FileResponse(path,media_type='application/pdf',filename='Practice notes.pdf')
+    return download_pdf(row['file_key'])
 
 class RewardPreference(BaseModel):
     visible: bool
@@ -430,3 +428,26 @@ def achievements(identity: Identity = Depends(request_identity)):
         user=actor(cur, identity); require(user,'student')
         cur.execute("SELECT DISTINCT challenge_id,publication_id FROM attempts WHERE student_id=%s AND status='scored' AND score=100 ORDER BY challenge_id,publication_id",(user['id'],))
         return {'rule':'Earned for a 100% local practice score on a publication.', 'items':[{'challenge_id':r['challenge_id'],'publication_id':r['publication_id'],'achievement':'Perfect practice'} for r in cur.fetchall()]}
+
+
+
+if has_site:
+    app.mount('/assets', StaticFiles(directory=site_dir / 'assets'), name='site-assets')
+
+    @app.get('/_release', include_in_schema=False)
+    def deployed_revision():
+        return PlainTextResponse((site_dir.parent / 'RELEASE_SHA').read_text().strip(),
+                                 headers={'Cache-Control': 'no-store'})
+
+    @app.api_route('/{path:path}', methods=['GET', 'HEAD'], include_in_schema=False)
+    def serve_site(path: str):
+        if path.split('/')[0] == 'api':
+            raise HTTPException(404, 'Not found')
+        target = (site_dir / path).resolve()
+        if not target.is_relative_to(site_dir):
+            raise HTTPException(404, 'Not found')
+        if target.is_file():
+            return FileResponse(target)
+        if Path(path).suffix:
+            raise HTTPException(404, 'Not found')
+        return FileResponse(site_dir / 'index.html', headers={'Cache-Control': 'no-cache'})

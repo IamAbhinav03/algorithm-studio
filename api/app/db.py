@@ -11,11 +11,15 @@ def connect():
     return psycopg.connect(url, row_factory=dict_row)
 
 
+def migrate(cur):
+    for migration in sorted((Path(__file__).parents[1] / 'migrations').glob('*.sql')):
+        cur.execute(migration.read_text())
+
+
 def setup(*, seed_fixtures=False):
     with connect() as conn:
         with conn.cursor() as cur:
-            for migration in sorted((Path(__file__).parents[1] / 'migrations').glob('*.sql')):
-                cur.execute(migration.read_text())
+            migrate(cur)
             if seed_fixtures:
                 for actor, name, roles in [('student','Student',['student']), ('student-2','Student 2',['student']), ('ta','Teaching assistant',['student','ta']), ('professor','Professor',['professor']), ('admin','Administrator',['admin'])]:
                     cur.execute('INSERT INTO users VALUES (%s,%s) ON CONFLICT DO NOTHING', (actor,name))
