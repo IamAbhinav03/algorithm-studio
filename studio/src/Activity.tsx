@@ -1,3 +1,4 @@
+import { VisualizerTools } from './VisualizerTools'
 import { StepControls } from './StepControls'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowDownRight, ArrowRight } from 'lucide-react'
@@ -159,7 +160,8 @@ export function Activity() {
         </div>
 
         {active ? (
-          <div className="activity-board">
+          <div className="activity-board" id="lesson-visualizer">
+            <VisualizerTools />
             <header className="activity-board-header">
               <h3>Schedule workbench</h3>
               <span>Step {index + 1} of {decisions.length}</span>

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { ArrowRight } from 'lucide-react'
 import { fixtureActors, parseIntegers, request, RequestError, type Actor, type Case, type Challenge, type Draft, type Profile, type Receipt } from './challenge-api'
 import { ChallengeRankings, PracticeAchievements, PracticeResources, TeachingFeedback, StudentFeedback } from './PracticeExtras'
+import { readStrategy, runPublicExample, starterCode } from './challenge-program'
 import './challenges.css'
 
 function useRequest<T>(actor: Actor, path: string, refresh = 0) {
@@ -101,8 +102,9 @@ function ChallengeDetail({ actor, id }: { actor: Actor; id: string }) {
   const storage = 'studio.answer.' + actor + '.' + id
   const [answer, setAnswer] = useState(() => localStorage.getItem(storage) ?? '')
   const [format, setFormat] = useState<'strategy' | 'examples'>('strategy')
-  const [order, setOrder] = useState<'ascending' | 'descending'>('ascending')
-  const [tie, setTie] = useState<'left' | 'right'>('left')
+  const [code, setCode] = useState(() => localStorage.getItem(storage + '.code') ?? starterCode)
+  const [examples, setExamples] = useState<ReturnType<typeof runPublicExample>[]>()
+  const codeLines = useRef<HTMLPreElement>(null)
   const [receipt, setReceipt] = useState<Receipt>()
   const [error, setError] = useState('')
   const [stale, setStale] = useState(false)
@@ -114,7 +116,7 @@ function ChallengeDetail({ actor, id }: { actor: Actor; id: string }) {
     setError('')
     setStale(false)
     try {
-      const response = format === 'strategy' ? { strategy: { order, tie } } : {
+      const response = format === 'strategy' ? { strategy: readStrategy(code) } : {
         answers: answer.trim().split(/\n/).map(parseIntegers),
       }
       if ('answers' in response && response.answers?.length !== challenge.cases?.length) {
@@ -139,50 +141,104 @@ function ChallengeDetail({ actor, id }: { actor: Actor; id: string }) {
     }
   }
 
+  function runExamples(challenge: Challenge) {
+    setError('')
+    setExamples(undefined)
+    try {
+      const strategy = readStrategy(code)
+      setExamples((challenge.cases ?? []).map(entry => runPublicExample(entry.input, entry.expected, strategy)))
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'Check the comparison.')
+    }
+  }
+
   return (
     <Result {...result}>{challenge => (
       <>
-        <p className="challenge-meta">Local practice · Revision {challenge.version}</p>
-        <h1>{challenge.title}</h1><p className="challenge-note">{challenge.description}</p>
-        <div className="challenge-columns">
-          <section className="challenge-card">
-            <h2>Examples</h2>
-            {challenge.cases?.map((entry, index) => <p key={index}><code>[{entry.input.join(', ')}]</code> → <code>[{entry.expected.join(', ')}]</code></p>)}
-            <a className="text-action" href="/lessons/merge-sort">Review Merge Sort <ArrowRight size={16} aria-hidden="true" /></a>
+        <header className="problem-heading">
+          <a className="text-action" href="/challenges">All challenges</a>
+          <p className="challenge-meta">Merge sort · Local practice · Revision {challenge.version}</p>
+          <h1>{challenge.title}</h1>
+        </header>
+        <div className="problem-workspace">
+          <section className="problem-panel" aria-labelledby="problem-description">
+            <h2 id="problem-description">Problem</h2>
+            <div className="problem-panel-body">
+              <p className="problem-description">{challenge.description}</p>
+              <p>Complete the comparison used during a merge. Given the front value from each sorted half, return true to take the left value and false to take the right. The finished array should be in ascending order and keep the original order of equal values.</p>
+              <h3>Examples</h3>
+              {challenge.cases?.map((entry, index) => (
+                <section className="problem-example" key={index} aria-label={'Example ' + (index + 1)}>
+                  <h4>Example {index + 1}</h4>
+                  <dl><div><dt>Input</dt><dd><code>[{entry.input.join(', ')}]</code></dd></div>
+                    <div><dt>Output</dt><dd><code>[{entry.expected.join(', ')}]</code></dd></div></dl>
+                  {new Set(entry.input).size < entry.input.length && <p>Equal values appear in the same order they appeared in the input.</p>}
+                </section>
+              ))}
+              <h3>Editor contract</h3>
+              <ul><li>Each test array has up to 100 integers. <code>left</code> and <code>right</code> are the values being compared.</li>
+                <li>Return a single comparison of the form <code>left OP right</code>.</li>
+                <li>The checker supplies the split and merge and tests the comparison on whole arrays.</li></ul>
+              <a className="text-action" href="/lessons/merge-sort#lesson-guide">Review Merge Sort <ArrowRight size={16} aria-hidden="true" /></a>
+            </div>
           </section>
-          <form className="challenge-card challenge-form" onSubmit={event => void submit(event, challenge)}>
-            <h2>Your answer</h2>
-            <label className="challenge-field">Answer format
-              <select value={format} onChange={event => setFormat(event.target.value === 'examples' ? 'examples' : 'strategy')}>
-                <option value="strategy">Choose a merge strategy</option>
-                <option value="examples">Sort the public examples</option>
-              </select>
-            </label>
+
+          <form className="problem-editor" onSubmit={event => void submit(event, challenge)}>
+            <div className="problem-editor-header">
+              <h2>Your solution</h2>
+              <label>Answer format
+                <select value={format} onChange={event => {
+                  setFormat(event.target.value === 'examples' ? 'examples' : 'strategy')
+                  setError('')
+                }}>
+                  <option value="strategy">Merge comparison</option>
+                  <option value="examples">Public examples</option>
+                </select>
+              </label>
+            </div>
             {format === 'strategy' ? <>
-              <label className="challenge-field">Sort order
-                <select value={order} onChange={event => setOrder(event.target.value === 'descending' ? 'descending' : 'ascending')}>
-                  <option value="ascending">Smallest to largest</option><option value="descending">Largest to smallest</option>
-                </select>
-              </label>
-              <label className="challenge-field">When two values are equal, take the one from
-                <select value={tie} onChange={event => setTie(event.target.value === 'right' ? 'right' : 'left')}>
-                  <option value="left">The left half</option><option value="right">The right half</option>
-                </select>
-              </label>
-              <p>The checker runs your choices on several arrays, including hidden cases. It checks ascending order and whether equal values keep their original order.</p>
-            </> : <>
+              <div className="problem-code-label"><label htmlFor="merge-code">JavaScript comparison</label>
+                <button type="button" className="text-action" onClick={() => {
+                  setCode(starterCode); setError(''); setExamples(undefined)
+                  localStorage.setItem(storage + '.code', starterCode)
+                }}>Reset code</button>
+              </div>
+              <div className="problem-code">
+                <pre ref={codeLines} aria-hidden="true">{code.split('\n').map((_, index) => index + 1).join('\n')}</pre>
+                <textarea id="merge-code" value={code} maxLength={2000} spellCheck={false} autoCapitalize="off" autoComplete="off" wrap="off"
+                  aria-describedby="code-help" onScroll={event => { if (codeLines.current) codeLines.current.scrollTop = event.currentTarget.scrollTop }}
+                  onChange={event => {
+                    setCode(event.target.value)
+                    setError('')
+                    setExamples(undefined)
+                    localStorage.setItem(storage + '.code', event.target.value)
+                  }} />
+              </div>
+              <p className="problem-editor-note" id="code-help">Edit the return expression. Run public examples here, then submit to check hidden cases. Drafts are saved in this browser.</p>
+            </> : <div className="problem-manual">
               <label className="challenge-field">Sorted values
                 <textarea required value={answer} onChange={event => {
                   setAnswer(event.target.value)
                   localStorage.setItem(storage, event.target.value)
                 }} aria-describedby="answer-help" />
               </label>
-              <p id="answer-help">Use commas between values and one line per case. Your draft is saved in this browser.</p>
-            </>}
-            <button className="practice-action" disabled={busy}> {busy ? 'Submitting…' : 'Submit answer'}</button>
-            {error && <p className="challenge-error" role="alert">{error}</p>}
-            {stale && <button type="button" className="text-action" onClick={() => { setRefresh(refresh + 1); setStale(false); setError('') }}>Load the current revision</button>}
-            {receipt && <div role="status"><strong>{receipt.status === 'scored' ? 'Local practice score: ' + receipt.score + '%' : 'Evaluation could not finish.'}</strong><p>Attempt {receipt.submission_id}</p><a href={'/practice/history/' + receipt.submission_id}>Open saved result</a></div>}
+              <p id="answer-help">Use one line per public case and separate values with commas.</p>
+            </div>}
+            <div className="problem-actions">
+              {format === 'strategy' && <button type="button" className="problem-run" disabled={busy} onClick={() => runExamples(challenge)}>Run examples</button>}
+              <button className="practice-action" disabled={busy}>{busy ? 'Submitting…' : 'Submit answer'}</button>
+            </div>
+            <div className="problem-output" aria-label="Test results">
+              <h3>Test results</h3>
+              {error && <p className="challenge-error" role="alert">{error}</p>}
+              {stale && <button type="button" className="text-action" onClick={() => { setRefresh(refresh + 1); setStale(false); setError('') }}>Load the current revision</button>}
+              {format === 'strategy' && examples && <ol aria-live="polite">{examples.map((example, index) => (
+                <li key={index}><strong>Example {index + 1} · {example.matches && example.stable ? 'Passed' : 'Needs work'}</strong>
+                  <p>Returned <code>[{example.values.join(', ')}]</code>{!example.stable ? ' · Equal values changed order.' : ''}</p></li>
+              ))}</ol>}
+              {receipt && <div role="status"><strong>{receipt.status === 'scored' ? 'Local practice score: ' + receipt.score + '%' : 'Evaluation could not finish.'}</strong><p>Attempt {receipt.submission_id}</p><a href={'/practice/history/' + receipt.submission_id}>Open saved result</a></div>}
+              {!receipt && !examples && !error && <p>Run the examples or submit an answer to see results here.</p>}
+            </div>
           </form>
         </div>
         <PracticeResources actor={actor} path={'/publications/' + challenge.publication_id + '/resources'} />
