@@ -5,7 +5,7 @@ from .db import connect, setup
 
 def seed():
     setup()
-    content = {'title':'Sort a small array', 'description':'Put the numbers in ascending order.', 'template':'merge-sort', 'cases':[{'input':[4,2,7,2], 'expected':[2,2,4,7], 'public':True}, {'input':[9,0,-1], 'expected':[-1,0,9], 'public':False}]}
+    content = {'title':'Sort a small array', 'description':'Put the numbers in ascending order.', 'template':'merge-sort', 'cases':[{'input':[4,2,7,2], 'expected':[2,2,4,7], 'public':True}, {'input':[9,0,9,-1], 'expected':[-1,0,9,9], 'public':False}]}
     with connect() as conn, conn.cursor() as cur:
         cur.execute("SELECT pg_advisory_xact_lock(hashtextextended('studio-sample-seed',0))")
         cur.execute("SELECT challenge_id FROM fixture_seeds WHERE key='merge-sort-sample-v1'")
