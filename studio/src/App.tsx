@@ -12,6 +12,7 @@ import { Knapsack } from './Knapsack'
 import { Fractional } from './Fractional'
 import { MatrixChain } from './MatrixChain'
 import { KnapsackBnb } from './KnapsackBnb'
+import { TravellingSalesperson } from './TravellingSalesperson'
 import './shell.css'
 
 const lessonPath = '/lessons/merge-sort'
@@ -29,6 +30,7 @@ const lessonRoutes = new Map([
   ['/lessons/activity-selection', { title: 'Activity selection', Page: Activity }],
   ['/lessons/fractional-knapsack', { title: 'Fractional knapsack', Page: Fractional }],
   ['/lessons/matrix-chain', { title: 'Matrix-chain ordering', Page: MatrixChain }],
+  ['/lessons/travelling-salesperson', { title: 'Travelling salesperson', Page: TravellingSalesperson }],
   ['/lessons/knapsack-bnb', { title: '0/1 knapsack · branch and bound', Page: KnapsackBnb }],
   ['/lessons/knapsack-dp', { title: '0/1 knapsack', Page: Knapsack }],
 ])
