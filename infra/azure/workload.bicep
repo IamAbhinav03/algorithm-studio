@@ -4,6 +4,11 @@ param tags object
 @secure()
 param postgresAdminPassword string
 
+@secure()
+param postgresAppPassword string
+
+param bootstrapEnabled bool
+
 param alertEmail string
 
 var suffix = uniqueString(subscription().subscriptionId, resourceGroup().id)
@@ -177,6 +182,24 @@ resource vault 'Microsoft.KeyVault/vaults@2023-07-01' = {
   }
 }
 
+resource runtimeSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
+  parent: vault
+  name: 'studio-db-url'
+  properties: {
+    contentType: 'PostgreSQL connection URL'
+    value: 'postgresql://studio_runtime:${uriComponent(postgresAppPassword)}@${postgres.properties.fullyQualifiedDomainName}/${database.name}?sslmode=verify-full&sslrootcert=system&connect_timeout=5'
+  }
+}
+
+resource bootstrapSecret 'Microsoft.KeyVault/vaults/secrets@2023-07-01' = {
+  parent: vault
+  name: 'studio-bootstrap-db-url'
+  properties: {
+    contentType: 'PostgreSQL administrative connection URL'
+    value: 'postgresql://${postgresAdmin}:${uriComponent(postgresAdminPassword)}@${postgres.properties.fullyQualifiedDomainName}/${database.name}?sslmode=verify-full&sslrootcert=system&connect_timeout=5'
+  }
+}
+
 module blobEndpoint 'private-endpoint.bicep' = {
   name: 'private-blob'
   params: {
@@ -232,15 +255,28 @@ resource app 'Microsoft.Web/sites@2022-09-01' = {
       scmMinTlsVersion: '1.2'
       http20Enabled: true
       remoteDebuggingEnabled: false
-      appSettings: [
-        { name: 'STUDIO_ENABLE_FIXTURES', value: 'false' }
-        { name: 'STUDIO_ENABLE_REWARDS', value: 'false' }
-        { name: 'STUDIO_BLOB_ACCOUNT', value: storage.name }
-        { name: 'STUDIO_BLOB_CONTAINER', value: containerName }
-        { name: 'STUDIO_DATABASE_URL', value: '@Microsoft.KeyVault(SecretUri=${vault.properties.vaultUri}secrets/studio-db-url)' }
-      ]
+      appCommandLine: 'bash startup.sh'
+      healthCheckPath: '/health'
+
     }
   }
+}
+
+resource appSettings 'Microsoft.Web/sites/config@2022-09-01' = {
+  parent: app
+  name: 'appsettings'
+  properties: union({
+    STUDIO_ENABLE_FIXTURES: 'false'
+    STUDIO_ENABLE_TEST_LOGIN: 'false'
+    STUDIO_ENABLE_REWARDS: 'false'
+    STUDIO_PUBLIC_ORIGIN: 'https://${app.properties.defaultHostName}'
+    STUDIO_BLOB_ACCOUNT: storage.name
+    STUDIO_BLOB_CONTAINER: containerName
+    STUDIO_DATABASE_URL: '@Microsoft.KeyVault(SecretUri=${vault.properties.vaultUri}secrets/${runtimeSecret.name})'
+    SCM_DO_BUILD_DURING_DEPLOYMENT: 'true'
+  }, bootstrapEnabled ? {
+    STUDIO_BOOTSTRAP_DATABASE_URL: '@Microsoft.KeyVault(SecretUri=${vault.properties.vaultUri}secrets/${bootstrapSecret.name})'
+  } : {})
 }
 
 resource ftpPublishing 'Microsoft.Web/sites/basicPublishingCredentialsPolicies@2022-09-01' = {
@@ -256,8 +292,18 @@ resource scmPublishing 'Microsoft.Web/sites/basicPublishingCredentialsPolicies@2
 }
 
 resource appVaultAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  name: guid(vault.id, app.id, secretsUserRole)
-  scope: vault
+  name: guid(runtimeSecret.id, app.id, secretsUserRole)
+  scope: runtimeSecret
+  properties: {
+    principalId: app.identity.principalId
+    principalType: 'ServicePrincipal'
+    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', secretsUserRole)
+  }
+}
+
+resource appBootstrapAccess 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (bootstrapEnabled) {
+  name: guid(bootstrapSecret.id, app.id, secretsUserRole)
+  scope: bootstrapSecret
   properties: {
     principalId: app.identity.principalId
     principalType: 'ServicePrincipal'
@@ -289,3 +335,4 @@ output postgresHost string = postgres.properties.fullyQualifiedDomainName
 output blobAccount string = storage.name
 output vaultName string = vault.name
 output databaseName string = database.name
+output bootstrapRoleAssignmentId string = bootstrapEnabled ? appBootstrapAccess!.id : ''

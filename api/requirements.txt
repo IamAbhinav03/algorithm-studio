@@ -6,3 +6,5 @@ httpx==0.28.1
 google-auth==2.63.3
 requests==2.34.2
 argon2-cffi==25.1.0
+azure-identity==1.27.1
+azure-storage-blob==12.31.1

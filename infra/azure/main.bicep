@@ -7,6 +7,13 @@ param resourceGroupName string = 'rg-algorithm-studio'
 @description('PostgreSQL bootstrap administrator password. Supply through a protected input.')
 param postgresAdminPassword string
 
+@secure()
+@description('Password for the restricted PostgreSQL application login.')
+param postgresAppPassword string
+
+@description('Temporarily permit the application to initialise the database.')
+param bootstrapEnabled bool = false
+
 @description('Optional email for the database storage warning. The Azure Monitor warning is always created.')
 param alertEmail string = ''
 
@@ -32,6 +39,8 @@ module workload 'workload.bicep' = if (approvedTarget) {
     location: location
     tags: tags
     postgresAdminPassword: postgresAdminPassword
+    postgresAppPassword: postgresAppPassword
+    bootstrapEnabled: bootstrapEnabled
     alertEmail: alertEmail
   }
 }
@@ -40,3 +49,4 @@ output webAppHost string = approvedTarget ? workload!.outputs.webAppHost : ''
 output postgresHost string = approvedTarget ? workload!.outputs.postgresHost : ''
 output blobAccount string = approvedTarget ? workload!.outputs.blobAccount : ''
 output vaultName string = approvedTarget ? workload!.outputs.vaultName : ''
+output bootstrapRoleAssignmentId string = approvedTarget ? workload!.outputs.bootstrapRoleAssignmentId : ''

@@ -1,10 +1,10 @@
 # Algorithm Studio on Azure
 
-This plan targets **Central India** in the selected Azure subscription ending in **e007227**. The subscription-scoped template creates resources only when the complete subscription ID matches the one in [main.bicep](main.bicep). The resource group is **rg-algorithm-studio**. The initial footprint is one Linux B1 App Service, one PostgreSQL Flexible Server B1ms, one hot locally redundant Blob account, and one standard Key Vault. This is an infrastructure template. The app still needs packaging and Azure Blob integration.
+This plan targets **Central India** in the selected Azure subscription ending in **e007227**. The subscription-scoped template creates resources only when the complete subscription ID matches the one in [main.bicep](main.bicep). The resource group is **rg-algorithm-studio**. The initial footprint is one Linux B1 App Service, one PostgreSQL Flexible Server B1ms, one hot locally redundant Blob account, and one standard Key Vault.
 
 ## Public website, private data
 
-The React frontend and FastAPI share one public HTTPS host. The app has a system-assigned managed identity. It can read this project's vault secrets and access the one private PDF container. PostgreSQL uses a database-specific runtime login whose connection URL is stored in Key Vault after bootstrap. Azure management access alone does not provide a network route to PostgreSQL or data-plane permissions.
+The React frontend and FastAPI share one public HTTPS host. The app has a system-assigned managed identity. It can read the runtime database secret and access the one private PDF container. PostgreSQL uses a database-specific runtime login whose connection URL is stored in Key Vault after bootstrap. Azure management access alone does not provide a network route to PostgreSQL or data-plane permissions.
 
 | Subnet in the 10.42.0.0/24 VNet | Purpose |
 | --- | --- |
@@ -52,16 +52,20 @@ az deployment sub what-if \
   --name astudio-preview \
   --template-file /tmp/algorithm-studio-azure-template.json \
   --parameters 'postgresAdminPassword=PreviewOnly-NonSecret-4867!' \
+               'postgresAppPassword=PreviewOnly-NonSecret-8036!' \
   --result-format ResourceIdOnly \
   --validation-level Template
 ```
 
 A template-level preview checks the declared changes. Before a real deployment, check Azure Policy, provider registrations, and available capacity with provider-level validation. [Azure what-if validation](https://learn.microsoft.com/azure/azure-resource-manager/templates/deploy-what-if)
 
-## Release steps after approval
+## First release
 
-1. Check provider registrations and quota in the selected subscription and review the provider-level preview. Use the compiled template after budget approval.
-2. Bootstrap a restricted PostgreSQL app role from the VNet and set **studio-db-url** in the private vault using TLS with the database hostname. Use the privileged database account only for bootstrap and migrations. The template sets a Key Vault reference for this secret without storing a password in App Service settings.
-3. Build the React bundle, configure FastAPI to serve it from the same origin, and connect the PDF adapter to Blob Storage using managed identity. Deploy the package using an Azure-authenticated deployment method. The SCM and FTP basic publishing credentials are disabled.
-4. Run migrations from inside the VNet. Verify private DNS and connectivity from the app, and confirm public-network access to the data services is denied. Keep the local test roles disabled. Verify lessons anonymously and enable private practice features once real user authentication is configured.
-5. Add the two operators' named Azure identities with the necessary project roles. Blob and Key Vault data roles and database grants are separate from Azure management access. Verify a restore into a temporary database and document the prior build used for rollback before accepting live data.
+1. Validate the template in the selected subscription. Supply generated administrator and runtime passwords through protected ARM parameters, with `bootstrapEnabled=true`. Key Vault secrets are created through Azure Resource Manager. App Service resolves them through its private network and managed identity.
+2. Build from a clean release checkout with Node.js 22.12 or newer. Run `npm ci --prefix studio`, then `infra/azure/build-release.sh /absolute/path/to/release.zip`. The archive contains the React build, FastAPI app, migrations and Git revision.
+3. Upload the ZIP with `az webapp deploy --type zip` using Microsoft Entra authentication. The first startup applies migrations with the bootstrap credential and prepares the restricted PostgreSQL login without seeding any accounts or challenges. Later requests use the runtime login.
+4. Verify `/_release`, `/health`, `/lessons` and `/api/challenges`. Verify that protected endpoints reject anonymous requests and that both Private Link connections are approved.
+5. Remove the `STUDIO_BOOTSTRAP_DATABASE_URL` app setting and the corresponding bootstrap role assignment. Verify the app again after the restart. Keep `bootstrapEnabled=false` for routine infrastructure updates. Coordinate any database credential rotation with role updates and vault references.
+6. Before accepting student work, configure the Workspace client and policy, verify real sign-in and student eligibility, and confirm access for the named operators. Rehearse restoration into a disposable database. For application rollback, redeploy the previous ZIP from the previous Git revision after checking schema compatibility.
+
+App-only releases reuse the existing private resources. When a release adds migrations, run them with the designated database administrator from inside the private network before starting the new application. Public lessons do not require sign-in. Published challenges appear only after a teaching user publishes them.
