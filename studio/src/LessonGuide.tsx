@@ -4,13 +4,17 @@ import './lesson-guide.css'
 
 export function LessonContents({ title }: { title: string }) {
   return (
-    <nav className="shell lesson-contents" aria-label="On this lesson">
-      <a className="lesson-contents-title" href="/lessons">Lessons <span aria-hidden="true">/</span> <strong>{title}</strong></a>
-      <div>
-        <a href="#lesson-visualizer">Visualizer <ArrowDown size={14} aria-hidden="true" /></a>
-        <a href="#lesson-guide">Walkthrough <ArrowDown size={14} aria-hidden="true" /></a>
-        <a href="#lesson-complexity">Complexity <ArrowDown size={14} aria-hidden="true" /></a>
+    <nav className="shell lesson-contents" aria-label="Lesson sections">
+      <div className="lesson-contents-intro">
+        <a className="lesson-contents-title" href="/lessons">Lessons <span aria-hidden="true">/</span> <strong>{title}</strong></a>
+        <p>Start with an example, explore a run, then review how the algorithm works.</p>
       </div>
+      <ol className="lesson-steps">
+        <li><a href="#lesson-introduction"><span>01</span> Start with an example <ArrowDown size={14} aria-hidden="true" /></a></li>
+        <li><a href="#lesson-visualizer"><span>02</span> Explore the visualizer <ArrowDown size={14} aria-hidden="true" /></a></li>
+        <li><a href="#lesson-guide"><span>03</span> Follow the walkthrough <ArrowDown size={14} aria-hidden="true" /></a></li>
+        <li><a href="#lesson-complexity"><span>04</span> Check time and space <ArrowDown size={14} aria-hidden="true" /></a></li>
+      </ol>
     </nav>
   )
 }
@@ -22,7 +26,7 @@ export function LessonGuide({ path }: { path: string }) {
   return (
     <article className="shell lesson-guide" id="lesson-guide" aria-labelledby="lesson-guide-title">
       <header>
-        <p className="guide-label">Worked walkthrough</p>
+        <p className="guide-label">03 · How the algorithm works</p>
         <h2 id="lesson-guide-title">{guide.title}</h2>
         <p>{guide.idea}</p>
       </header>

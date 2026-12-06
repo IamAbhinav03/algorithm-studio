@@ -43,7 +43,7 @@ export function MatrixChain() {
 
   return (
     <div className="shell study-lesson matrix-lesson">
-      <header className="study-intro">
+      <header className="study-intro" id="lesson-introduction">
         <p className="guide-label">Dynamic programming · Matrix-chain ordering</p>
         <h1>Choose the order, save the work.</h1>
         <p>The matrices stay in the same order. Parentheses decide which pair to multiply first and how many operations it takes.</p>

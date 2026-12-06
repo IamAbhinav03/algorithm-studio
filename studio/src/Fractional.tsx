@@ -43,7 +43,7 @@ export function Fractional() {
 
   return (
     <div className="shell study-lesson fractional-lesson">
-      <header className="study-intro">
+      <header className="study-intro" id="lesson-introduction">
         <p className="guide-label">Greedy algorithms · Fractional knapsack</p>
         <h1>Fill the bag by value.</h1>
         <p>Take the most valuable units of weight first. When a whole item no longer fits, take the fraction that fills the remaining space.</p>
