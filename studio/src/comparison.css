@@ -1,0 +1,18 @@
+.comparison { padding-block: clamp(44px, 7vw, 90px); }
+.comparison h1 { font-size: clamp(43px, 7vw, 85px); }
+.comparison > p { color: var(--muted); }
+.comparison-form, .comparison-panes { display: grid; gap: 16px; }
+.comparison-form { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; align-items: end; margin-top: 28px; }
+.comparison-form label, .comparison-step { display: grid; gap: 6px; font-weight: 650; }
+.comparison-form :is(select, input), .comparison-run { min-height: var(--control-height); padding: 8px 12px; border: 1px solid #9da6c1; border-radius: var(--control-radius); }
+.comparison-form :is(select, input) { min-width: 0; color: var(--ink); background: white; }
+.comparison-run { color: white; background: var(--action); border-color: var(--action); font-weight: 700; }
+.comparison .comparison-error { color: var(--error); }
+.comparison-panes { margin-top: 24px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.comparison-pane { padding: clamp(16px, 4vw, 31px); border: 1px solid var(--rule); border-radius: 12px; background: #fffdf8; }
+.comparison-pane h2 { margin-top: 0; font: 590 30px/1.04 var(--display); }
+.comparison-answer { font: 650 23px var(--mono); overflow-wrap: anywhere; }
+.comparison-pane dl > div { display: flex; gap: 8px 18px; justify-content: space-between; padding-block: 6px; border-bottom: 1px solid var(--rule); }
+.comparison-pane dd { margin: 0; white-space: nowrap; }
+.comparison-step { margin-top: 24px; }
+@media (max-width: 640px) { .comparison-form, .comparison-panes { grid-template-columns: 1fr; } }

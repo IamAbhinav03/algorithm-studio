@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { ArrowDownRight } from 'lucide-react'
 import { Catalogue } from './Catalogue'
 import { ChallengeWorkspace } from './ChallengeWorkspace'
+import { Comparison } from './Comparison'
 import { Landing } from './Landing'
 import { Lesson } from './Lesson'
 import { SignIn } from './SignIn'
@@ -18,6 +19,7 @@ const demoKey = 'algorithm-studio.demo-student'
 const titles: Record<string, string> = {
   '/': 'Algorithm Studio',
   '/lessons': 'Lessons · Algorithm Studio',
+  '/compare': 'Compare strategies · Algorithm Studio',
   '/sign-in': 'Sign in · Algorithm Studio',
 }
 
@@ -76,7 +78,7 @@ export function App() {
       </header>
 
       <main id="main-content" tabIndex={-1}>
-        {path === '/' ? <Landing /> : path === '/lessons' ? <Catalogue /> : LessonPage ? <LessonPage /> : practicePage ? <ChallengeWorkspace path={path} /> : path === '/sign-in' ? (
+        {path === '/' ? <Landing /> : path === '/lessons' ? <Catalogue /> : path === '/compare' ? <Comparison /> : LessonPage ? <LessonPage /> : practicePage ? <ChallengeWorkspace path={path} /> : path === '/sign-in' ? (
           <SignIn onDemo={enterDemo} />
         ) : (
           <section className="shell missing-page">

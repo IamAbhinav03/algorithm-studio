@@ -57,6 +57,7 @@ export function Catalogue() {
       <div className="catalogue-heading">
         <h1>Lessons</h1>
         <p>Find a worked example by topic, approach, or data structure.</p>
+        <a className="text-action" href="/compare">Compare strategies <ArrowRight size={16} aria-hidden="true" /></a>
       </div>
 
       <div className="catalogue-controls">
