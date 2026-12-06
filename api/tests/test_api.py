@@ -1,0 +1,41 @@
+import os
+import pytest
+from fastapi.testclient import TestClient
+from app.db import setup, connect
+from app.main import app
+
+@pytest.fixture
+def client(monkeypatch):
+    url=os.getenv('STUDIO_TEST_DATABASE_URL')
+    if not url: pytest.skip('STUDIO_TEST_DATABASE_URL must point to a separate test database')
+    monkeypatch.setenv('STUDIO_DATABASE_URL',url)
+    monkeypatch.setenv('STUDIO_ENABLE_FIXTURES','true')
+    with connect() as conn:
+        conn.execute('DROP TABLE IF EXISTS attempts, publications, challenges, role_requests, roles, users CASCADE')
+    setup(); setup()
+    return TestClient(app)
+
+def test_roles_and_fixture_gating(client,monkeypatch):
+    student={'X-Studio-Actor':'student'}; admin={'X-Studio-Actor':'admin'}
+    assert client.get('/api/me',headers=student).json()['roles']==['student']
+    req=client.post('/api/role-requests',headers=student).json()
+    assert client.post('/api/role-requests',headers=student).status_code==409
+    assert client.post(f"/api/role-requests/{req['id']}/approve",headers=student).status_code==403
+    assert client.post(f"/api/role-requests/{req['id']}/approve",headers=admin).status_code==200
+    assert 'ta' in client.get('/api/me',headers=student).json()['roles']
+    monkeypatch.setenv('STUDIO_ENABLE_FIXTURES','false')
+    assert client.get('/api/me',headers=admin).status_code==401
+
+def test_publication_retry_and_privacy(client):
+    staff={'X-Studio-Actor':'professor'}; student={'X-Studio-Actor':'student'}
+    draft={'title':'Sort','description':'Practice','template':'merge-sort','cases':[{'input':[2,1], 'expected':[1,2], 'public':True},{'input':[3,1], 'expected':[1,3], 'public':False}]}
+    d=client.post('/api/staff/challenges',headers=staff,json=draft).json(); cid=d['id']
+    assert client.get('/api/challenges').json()['items']==[]
+    pub=client.post(f'/api/staff/challenges/{cid}/publish',headers=staff,json={'revision':1}).json()
+    assert len(client.get(f'/api/challenges/{cid}').json()['cases'])==1
+    body={'submission_id':'one','publication_id':pub['publication_id'],'answer':[1,2]}
+    first=client.post(f'/api/challenges/{cid}/attempts',headers=student,json=body)
+    assert first.json()['score']==100
+    assert client.post(f'/api/challenges/{cid}/attempts',headers=student,json=body).json()==first.json()
+    assert client.get('/api/attempts/one',headers={'X-Studio-Actor':'student-2'}).status_code==404
+    assert client.post(f'/api/staff/challenges/{cid}/publish',headers=staff,json={'revision':1}).status_code==409
