@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { fixtureActors, parseIntegers, request, RequestError, type Actor, type Case, type Challenge, type Draft, type Profile, type Receipt } from './challenge-api'
+import { ChallengeRankings, PracticeAchievements, PracticeResources, TeachingFeedback, StudentFeedback } from './PracticeExtras'
 import './challenges.css'
 
 function useRequest<T>(actor: Actor, path: string, refresh = 0) {
@@ -35,6 +36,7 @@ export function ChallengeWorkspace({ path }: { path: string }) {
   const canTeach = profile.data?.roles.some(role => ['ta', 'professor', 'admin'].includes(role))
   const isAdmin = profile.data?.roles.includes('admin')
   const challengeId = path.match(/^\/challenges\/([^/]+)$/)?.[1]
+  const attemptId = path.match(/^\/practice\/history\/([^/]+)$/)?.[1]
 
   return (
     <div className="shell challenge-workspace">
@@ -61,6 +63,7 @@ export function ChallengeWorkspace({ path }: { path: string }) {
       {path === '/challenges' && <ChallengeList key={actor} actor={actor} />}
       {challengeId && <ChallengeDetail key={actor + challengeId} actor={actor} id={challengeId} />}
       {path === '/practice/history' && <History key={actor} actor={actor} />}
+      {attemptId && <AttemptDetail key={actor + attemptId} actor={actor} id={attemptId} />}
       {path === '/practice/teaching' && (canTeach ? <Teaching key={actor} actor={actor} /> : <p>Teaching access is required.</p>)}
       {path === '/practice/access' && (isAdmin ? <Access key={actor} actor={actor} /> : <p>Administrator access is required.</p>)}
     </div>
@@ -108,14 +111,15 @@ function ChallengeDetail({ actor, id }: { actor: Actor; id: string }) {
     setError('')
     setStale(false)
     try {
-      const values = parseIntegers(answer)
+      const values = (challenge.cases?.length ?? 0) > 1 ? answer.trim().split(/\n/).map(parseIntegers) : [parseIntegers(answer)]
+      if (values.length !== challenge.cases?.length) throw new Error('Enter one line of sorted values for each public case.')
       const identity = JSON.stringify([challenge.publication_id, values])
       const previous = retry.current
       const submissionId = previous?.identity === identity && previous.uncertain ? previous.submissionId : crypto.randomUUID()
       retry.current = { identity, submissionId, uncertain: true }
       setBusy(true)
       const saved = await request<Receipt>(actor, '/challenges/' + encodeURIComponent(id) + '/attempts', 'POST', {
-        submission_id: submissionId, publication_id: challenge.publication_id, answer: values,
+        submission_id: submissionId, publication_id: challenge.publication_id, answers: values,
       })
       retry.current.uncertain = false
       setReceipt(saved)
@@ -147,13 +151,15 @@ function ChallengeDetail({ actor, id }: { actor: Actor; id: string }) {
                 localStorage.setItem(storage, event.target.value)
               }} aria-describedby="answer-help" />
             </label>
-            <p id="answer-help">Use commas between values. Your draft is saved in this browser.</p>
+            <p id="answer-help">Use commas between values and one line per case. Your draft is saved in this browser.</p>
             <button className="practice-action" disabled={busy}> {busy ? 'Submitting…' : 'Submit answer'}</button>
             {error && <p className="challenge-error" role="alert">{error}</p>}
             {stale && <button type="button" className="text-action" onClick={() => { setRefresh(refresh + 1); setStale(false); setError('') }}>Load the current revision</button>}
-            {receipt && <div role="status"><strong>{receipt.status === 'scored' ? 'Score: ' + receipt.score : 'Evaluation could not finish.'}</strong><p>Attempt {receipt.submission_id}</p></div>}
+            {receipt && <div role="status"><strong>{receipt.status === 'scored' ? 'Local practice score: ' + receipt.score + '%' : 'Evaluation could not finish.'}</strong><p>Attempt {receipt.submission_id}</p><a href={'/practice/history/' + receipt.submission_id}>Open saved result</a></div>}
           </form>
         </div>
+        <PracticeResources actor={actor} path={'/publications/' + challenge.publication_id + '/resources'} />
+        <ChallengeRankings actor={actor} id={challenge.id} />
       </>
     )}</Result>
   )
@@ -162,10 +168,14 @@ function ChallengeDetail({ actor, id }: { actor: Actor; id: string }) {
 function History({ actor }: { actor: Actor }) {
   const result = useRequest<{ items: Receipt[] }>(actor, '/attempts')
   const [message, setMessage] = useState('')
+  const [refresh, setRefresh] = useState(0)
+  const roleRequests = useRequest<{ items: { status: string }[] }>(actor, '/role-requests', refresh)
+  const profile = useRequest<Profile>(actor, '/me')
   async function requestRole() {
     try {
       await request(actor, '/role-requests', 'POST', { role: 'ta', reason: 'I would like to help review practice challenges.' })
       setMessage('TA request sent.')
+      setRefresh(value => value + 1)
     } catch (error) { setMessage(error instanceof Error ? error.message : 'Try again.') }
   }
   return (
@@ -176,16 +186,31 @@ function History({ actor }: { actor: Actor }) {
           <li className="challenge-card" key={receipt.submission_id}>
             <strong>{receipt.status === 'scored' ? 'Score: ' + receipt.score : 'Evaluation could not finish'}</strong>
             <p>Attempt {receipt.submission_id}</p>
-            <a href={'/challenges/' + receipt.challenge_id}>View challenge</a>
+            <a href={'/practice/history/' + receipt.submission_id}>View result</a>
           </li>
         ))}</ul>
       ) : <p>Your submitted answers will appear here.</p>}</Result>
-      <section className="challenge-card"><h2>Teaching access</h2><p>Request TA access to help with practice challenges.</p>
-        <button className="text-action" onClick={() => void requestRole()}>Request TA access</button>
+      {profile.data?.roles.includes('student') && <section className="challenge-card"><h2>Teaching access</h2>
+        <Result {...roleRequests}>{({ items }) => items.length > 0 ? <p>Latest request: {items.at(-1)?.status}</p> : <p>Request TA access to help with practice challenges.</p>}</Result>
+        {!profile.data.roles.includes('ta') && <button className="text-action" onClick={() => void requestRole()}>Request TA access</button>}
         {message && <p role="status">{message}</p>}
-      </section>
+      </section>}
+      <PracticeAchievements actor={actor} />
     </>
   )
+}
+
+function AttemptDetail({ actor, id }: { actor: Actor; id: string }) {
+  const result = useRequest<Receipt>(actor, '/attempts/' + encodeURIComponent(id))
+  return <Result {...result}>{receipt => <>
+    <h1>Attempt result</h1>
+    <p className="challenge-meta">Local practice · Publication {receipt.publication_id}</p>
+    <h2>{receipt.status === 'scored' ? 'Score ' + receipt.score + '%' : 'Evaluation could not finish'}</h2>
+    {receipt.total_cases !== undefined && <p>Scored {receipt.scored_cases} of {receipt.total_cases} grading cases.</p>}
+    <p><a href={'/challenges/' + receipt.challenge_id}>View the current challenge</a></p>
+    <StudentFeedback actor={actor} id={id} />
+    <PracticeResources actor={actor} path={'/attempts/' + encodeURIComponent(id) + '/resources'} upload />
+  </>}</Result>
 }
 
 type EditableCase = { input: string; expected: string; public: boolean }
@@ -213,6 +238,7 @@ function Teaching({ actor }: { actor: Actor }) {
           setRefresh(value => value + 1)
         }} />
       </div>
+      <TeachingFeedback actor={actor} />
     </>
   )
 }
@@ -226,6 +252,7 @@ function DraftEditor({ actor, draft, onChange }: { actor: Actor; draft?: Draft; 
   const [busy, setBusy] = useState(false)
   const [dirty, setDirty] = useState(!draft)
   const [preview, setPreview] = useState(false)
+  const [publicationId, setPublicationId] = useState<number>()
 
   async function save(event: FormEvent) {
     event.preventDefault()
@@ -252,13 +279,16 @@ function DraftEditor({ actor, draft, onChange }: { actor: Actor; draft?: Draft; 
     setBusy(true)
     try {
       const result = await request<{ version: number }>(actor, '/staff/challenges/' + draft.id + '/publish', 'POST', { revision: draft.revision })
-      onChange({ ...draft, published_version: result.version })
+      setPublicationId(result.publication_id)
+      const updated = await request<Draft>(actor, '/staff/challenges/' + draft.id)
+      onChange(updated)
       setFeedback('Published revision ' + result.version + '.')
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not publish.') }
     finally { setBusy(false) }
   }
 
   return (
+    <div>
     <form className="challenge-card challenge-form" onSubmit={event => void save(event)} onChange={() => setDirty(true)}>
       <h2>{draft ? 'Edit draft' : 'New draft'}</h2>
       {draft?.published_version && <p>Published revision {draft.published_version}</p>}
@@ -282,10 +312,12 @@ function DraftEditor({ actor, draft, onChange }: { actor: Actor; draft?: Draft; 
       {error && <p className="challenge-error" role="alert">{error}</p>}
       {feedback && <p role="status">{feedback}</p>}
     </form>
+    {publicationId !== undefined && <PracticeResources actor={actor} path={'/publications/' + publicationId + '/resources'} upload />}
+    </div>
   )
 }
 
-type RoleRequest = { id: string; student_id?: string; actor_id?: string; status: string; reason?: string }
+type RoleRequest = { id: string; user_id?: string; status: string; reason?: string }
 function Access({ actor }: { actor: Actor }) {
   const [refresh, setRefresh] = useState(0)
   const result = useRequest<{ items: RoleRequest[] }>(actor, '/role-requests', refresh)
@@ -306,7 +338,7 @@ function Access({ actor }: { actor: Actor }) {
       <h1>Access</h1>
       <section className="challenge-card"><h2>TA requests</h2>
         <Result {...result}>{({ items }) => items.length ? <ul>{items.map(entry => (
-          <li key={entry.id}><strong>{entry.student_id ?? entry.actor_id ?? entry.id}</strong><p>{entry.reason} · {entry.status}</p>
+          <li key={entry.id}><strong>{entry.user_id ?? entry.id}</strong><p>{entry.reason} · {entry.status}</p>
             {entry.status === 'pending' && <div className="practice-actions">
               <button className="practice-action" disabled={busy} onClick={() => void decide(entry.id, 'approve')}>Approve</button>
               <button className="text-action" disabled={busy} onClick={() => void decide(entry.id, 'decline')}>Decline</button>
