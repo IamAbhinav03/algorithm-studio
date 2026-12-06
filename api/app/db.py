@@ -14,7 +14,8 @@ def connect():
 def setup():
     with connect() as conn:
         with conn.cursor() as cur:
-            cur.execute((Path(__file__).parents[1] / 'migrations/001_initial.sql').read_text())
+            for migration in sorted((Path(__file__).parents[1] / 'migrations').glob('*.sql')):
+                cur.execute(migration.read_text())
             for actor, name, roles in [('student','Student',['student']), ('student-2','Student 2',['student']), ('ta','Teaching assistant',['student','ta']), ('professor','Professor',['professor']), ('admin','Administrator',['admin'])]:
                 cur.execute('INSERT INTO users VALUES (%s,%s) ON CONFLICT DO NOTHING', (actor,name))
                 for role in roles:
