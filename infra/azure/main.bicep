@@ -14,6 +14,10 @@ param postgresAppPassword string
 @description('Temporarily permit the application to initialise the database.')
 param bootstrapEnabled bool = false
 
+@description('Optional placement override for the PostgreSQL server in Central India.')
+@allowed(['', '1', '2', '3'])
+param postgresZone string = ''
+
 @description('Optional email for the database storage warning. The Azure Monitor warning is always created.')
 param alertEmail string = ''
 
@@ -41,6 +45,7 @@ module workload 'workload.bicep' = if (approvedTarget) {
     postgresAdminPassword: postgresAdminPassword
     postgresAppPassword: postgresAppPassword
     bootstrapEnabled: bootstrapEnabled
+    postgresZone: postgresZone
     alertEmail: alertEmail
   }
 }
