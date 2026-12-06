@@ -248,3 +248,127 @@ def student_feedback(submission_id: str, x_studio_actor: str | None = Header(def
         if not cur.fetchone(): raise HTTPException(404,'Attempt not found')
         cur.execute('SELECT id,text,author_id FROM feedback WHERE student_id=%s AND submission_id=%s ORDER BY id',(user['id'],submission_id))
         return {'items':cur.fetchall()}
+
+# Local private-file adapter. Files never use user-supplied paths or names.
+from pathlib import Path
+from uuid import uuid4
+from fastapi import Request
+from fastapi.responses import FileResponse
+
+
+def resource_dir():
+    value=os.getenv('STUDIO_RESOURCE_DIR')
+    if not value: raise HTTPException(503,'Resource storage is not configured')
+    path=Path(value).resolve()
+    path.mkdir(parents=True,exist_ok=True)
+    return path
+
+def resource_meta(row):
+    return {'id':row['id'], 'publication_id':row['publication_id'], 'submission_id':row['submission_id'], 'size':row['size'], 'filename':'Practice notes.pdf'}
+
+def publication_access(cur, publication_id, user=None, write=False):
+    cur.execute('SELECT p.id,c.owner_id FROM publications p JOIN challenges c ON c.id=p.challenge_id WHERE p.id=%s',(publication_id,))
+    row=cur.fetchone()
+    if not row: raise HTTPException(404,'Publication not found')
+    if write and (user is None or (row['owner_id'] != user['id'] and 'admin' not in user['roles'])): raise HTTPException(403,'Access denied')
+    return row
+
+def attempt_access(cur, user, student_id, submission_id):
+    cur.execute('SELECT a.student_id,c.owner_id FROM attempts a JOIN challenges c ON c.id=a.challenge_id WHERE a.student_id=%s AND a.submission_id=%s',(student_id,submission_id))
+    row=cur.fetchone()
+    if not row: raise HTTPException(404,'Attempt not found')
+    if user['id'] != student_id and not (user['id'] == row['owner_id'] and set(user['roles']).intersection({'ta','professor'})) and 'admin' not in user['roles']: raise HTTPException(403,'Access denied')
+    return row
+
+async def save_resource(request, publication_id, student_id, submission_id):
+    if request.headers.get('content-type','').split(';')[0].strip().lower() != 'application/pdf': raise HTTPException(415,'Expected application/pdf')
+    try: limit=int(os.getenv('STUDIO_PDF_MAX_BYTES','1048576'))
+    except ValueError: raise HTTPException(503,'Invalid PDF size limit')
+    if limit < 1: raise HTTPException(503,'Invalid PDF size limit')
+    data=bytearray()
+    async for chunk in request.stream():
+        data.extend(chunk)
+        if len(data)>limit: raise HTTPException(413,'PDF exceeds configured size limit')
+    if not data.startswith(b'%PDF-') or b'%%EOF' not in data[-1024:]: raise HTTPException(422,'Invalid PDF')
+    key=uuid4().hex; path=resource_dir() / key
+    try:
+        with path.open('xb') as f: f.write(data)
+        with connect() as conn, conn.cursor() as cur:
+            cur.execute('INSERT INTO resources(id,publication_id,student_id,submission_id,file_key,size) VALUES (%s,%s,%s,%s,%s,%s) RETURNING *',(key,publication_id,student_id,submission_id,key,len(data)))
+            row=cur.fetchone()
+        return resource_meta(row)
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise
+
+@app.post('/api/publications/{publication_id}/resources', status_code=201)
+async def upload_publication_resource(publication_id: int, request: Request, x_studio_actor: str | None = Header(default=None)):
+    with connect() as conn, conn.cursor() as cur:
+        user=actor(cur,x_studio_actor); require(user,'ta','professor','admin'); publication_access(cur,publication_id,user,True)
+    return await save_resource(request,publication_id,None,None)
+
+@app.get('/api/publications/{publication_id}/resources')
+def list_publication_resources(publication_id: int):
+    with connect() as conn, conn.cursor() as cur:
+        publication_access(cur,publication_id)
+        cur.execute('SELECT * FROM resources WHERE publication_id=%s ORDER BY id',(publication_id,))
+        return {'items':[resource_meta(row) for row in cur.fetchall()]}
+
+@app.post('/api/attempts/{submission_id}/resources', status_code=201)
+async def upload_attempt_resource(submission_id: str, request: Request, x_studio_actor: str | None = Header(default=None)):
+    with connect() as conn, conn.cursor() as cur:
+        user=actor(cur,x_studio_actor); require(user,'student'); attempt_access(cur,user,user['id'],submission_id)
+    return await save_resource(request,None,user['id'],submission_id)
+
+@app.get('/api/attempts/{submission_id}/resources')
+def list_attempt_resources(submission_id: str, x_studio_actor: str | None = Header(default=None)):
+    with connect() as conn, conn.cursor() as cur:
+        user=actor(cur,x_studio_actor); attempt_access(cur,user,user['id'],submission_id)
+        cur.execute('SELECT * FROM resources WHERE student_id=%s AND submission_id=%s ORDER BY id',(user['id'],submission_id))
+        return {'items':[resource_meta(row) for row in cur.fetchall()]}
+
+@app.get('/api/resources/{resource_id}')
+def download_resource(resource_id: str, x_studio_actor: str | None = Header(default=None)):
+    with connect() as conn, conn.cursor() as cur:
+        cur.execute('SELECT * FROM resources WHERE id=%s',(resource_id,)); row=cur.fetchone()
+        if not row: raise HTTPException(404,'Resource not found')
+        if row['publication_id'] is not None: publication_access(cur,row['publication_id'])
+        else: attempt_access(cur,actor(cur,x_studio_actor),row['student_id'],row['submission_id'])
+        path=resource_dir() / row['file_key']
+        if not path.is_file(): raise HTTPException(404,'Resource file missing')
+        return FileResponse(path,media_type='application/pdf',filename='Practice notes.pdf')
+
+class RewardPreference(BaseModel):
+    visible: bool
+    display_name: str = Field(min_length=1,max_length=80)
+
+def rewards_enabled():
+    if os.getenv('STUDIO_ENABLE_REWARDS','').lower() != 'true': raise HTTPException(404,'Not found')
+
+@app.put('/api/me/rewards')
+def set_rewards(body: RewardPreference, x_studio_actor: str | None = Header(default=None)):
+    rewards_enabled()
+    with connect() as conn, conn.cursor() as cur:
+        user=actor(cur,x_studio_actor); require(user,'student')
+        cur.execute('INSERT INTO reward_preferences VALUES (%s,%s,%s) ON CONFLICT (student_id) DO UPDATE SET visible=EXCLUDED.visible,display_name=EXCLUDED.display_name',(user['id'],body.visible,body.display_name))
+        return body.model_dump()
+
+@app.get('/api/challenges/{challenge_id}/rankings')
+def rankings(challenge_id: int, x_studio_actor: str | None = Header(default=None)):
+    rewards_enabled()
+    with connect() as conn, conn.cursor() as cur:
+        actor(cur,x_studio_actor)
+        cur.execute('SELECT current_publication_id FROM challenges WHERE id=%s',(challenge_id,)); row=cur.fetchone()
+        if not row or row['current_publication_id'] is None: raise HTTPException(404,'Challenge not found')
+        publication_id=row['current_publication_id']
+        cur.execute("SELECT p.display_name,MAX(a.score) AS score FROM attempts a JOIN reward_preferences p ON p.student_id=a.student_id WHERE a.publication_id=%s AND a.status='scored' AND p.visible GROUP BY a.student_id,p.display_name ORDER BY score DESC,a.student_id",(publication_id,))
+        items=[{'rank':i,'display_name':r['display_name'],'score':r['score']} for i,r in enumerate(cur.fetchall(),1)]
+        return {'publication_id':publication_id,'rule':'Best local practice score; ties ordered by fixture ID. Only opted-in students appear.', 'items':items}
+
+@app.get('/api/achievements')
+def achievements(x_studio_actor: str | None = Header(default=None)):
+    rewards_enabled()
+    with connect() as conn, conn.cursor() as cur:
+        user=actor(cur,x_studio_actor); require(user,'student')
+        cur.execute("SELECT DISTINCT challenge_id,publication_id FROM attempts WHERE student_id=%s AND status='scored' AND score=100 ORDER BY challenge_id,publication_id",(user['id'],))
+        return {'rule':'Earned for a 100% local practice score on a publication.', 'items':[{'challenge_id':r['challenge_id'],'publication_id':r['publication_id'],'achievement':'Perfect practice'} for r in cur.fetchall()]}

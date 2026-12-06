@@ -15,3 +15,8 @@ uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
 `python -m app.db` applies the initial schema and idempotently creates synthetic identities. Set the database URL explicitly; do not use production credentials. Test against a separate empty database with `STUDIO_TEST_DATABASE_URL=... pytest`. Fixture mode must be explicitly enabled; no supplied header is trusted when disabled. The only implemented template is merge-sort. Local practice accepts `answer` for the first public case or `answers` for all public cases, and reports rubric, scored_cases and total_cases. Hidden cases are not evaluated; this is not a course grading rubric. Staff can review attempts for challenges they own and leave feedback visible to the student; administrators can review all attempts.
+
+
+Private PDFs require `STUDIO_RESOURCE_DIR` and accept raw `application/pdf` uploads; the default byte limit is 1048576, adjustable with `STUDIO_PDF_MAX_BYTES`. Publication resources are public; attempt resources require the learner, challenge owner with staff privileges, or administrator. Only PDF signature and end marker are checked, not full PDF integrity. Files are written with generated names and removed if metadata insertion fails. The storage directory must be private and should be backed up with the database.
+
+`STUDIO_ENABLE_REWARDS=true` enables local practice rankings and achievements. Rankings only show learners who explicitly opt in via `PUT /api/me/rewards`; best score on the current publication is used, with fixture ID as tie-breaker. Achievements are derived from saved attempts and cannot duplicate. These are synthetic rules, not a course rubric.
