@@ -5,7 +5,7 @@
 .practice-bar nav { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 .practice-bar a { color: var(--action-deep); text-underline-offset: 4px; font-weight: 650; }
 .practice-bar label { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 14px; }
-.practice-bar select, .challenge-field :is(input, textarea) { min-height: var(--control-height); border: 1px solid #9da6c1; border-radius: var(--control-radius); color: var(--ink); background: white; padding: 8px 10px; max-width: 100%; }
+.practice-bar select, .challenge-field :is(input, textarea, select) { min-height: var(--control-height); border: 1px solid #9da6c1; border-radius: var(--control-radius); color: var(--ink); background: white; padding: 8px 10px; max-width: 100%; }
 .challenge-note { color: var(--muted); max-width: 55ch; font-size: 18px; }
 .challenge-meta { color: var(--action-deep); font: 500 13px var(--mono); }
 .challenge-stack { list-style: none; padding: 0; display: grid; gap: 18px; }

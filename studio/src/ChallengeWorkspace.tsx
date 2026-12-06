@@ -100,6 +100,9 @@ function ChallengeDetail({ actor, id }: { actor: Actor; id: string }) {
   const result = useRequest<Challenge>(actor, '/challenges/' + encodeURIComponent(id), refresh)
   const storage = 'studio.answer.' + actor + '.' + id
   const [answer, setAnswer] = useState(() => localStorage.getItem(storage) ?? '')
+  const [format, setFormat] = useState<'strategy' | 'examples'>('strategy')
+  const [order, setOrder] = useState<'ascending' | 'descending'>('ascending')
+  const [tie, setTie] = useState<'left' | 'right'>('left')
   const [receipt, setReceipt] = useState<Receipt>()
   const [error, setError] = useState('')
   const [stale, setStale] = useState(false)
@@ -111,15 +114,19 @@ function ChallengeDetail({ actor, id }: { actor: Actor; id: string }) {
     setError('')
     setStale(false)
     try {
-      const values = (challenge.cases?.length ?? 0) > 1 ? answer.trim().split(/\n/).map(parseIntegers) : [parseIntegers(answer)]
-      if (values.length !== challenge.cases?.length) throw new Error('Enter one line of sorted values for each public case.')
-      const identity = JSON.stringify([challenge.publication_id, values])
+      const response = format === 'strategy' ? { strategy: { order, tie } } : {
+        answers: answer.trim().split(/\n/).map(parseIntegers),
+      }
+      if ('answers' in response && response.answers?.length !== challenge.cases?.length) {
+        throw new Error('Enter one line of sorted values for each public case.')
+      }
+      const identity = JSON.stringify([challenge.publication_id, response])
       const previous = retry.current
       const submissionId = previous?.identity === identity && previous.uncertain ? previous.submissionId : crypto.randomUUID()
       retry.current = { identity, submissionId, uncertain: true }
       setBusy(true)
       const saved = await request<Receipt>(actor, '/challenges/' + encodeURIComponent(id) + '/attempts', 'POST', {
-        submission_id: submissionId, publication_id: challenge.publication_id, answers: values,
+        submission_id: submissionId, publication_id: challenge.publication_id, ...response,
       })
       retry.current.uncertain = false
       setReceipt(saved)
@@ -145,13 +152,33 @@ function ChallengeDetail({ actor, id }: { actor: Actor; id: string }) {
           </section>
           <form className="challenge-card challenge-form" onSubmit={event => void submit(event, challenge)}>
             <h2>Your answer</h2>
-            <label className="challenge-field">Sorted values
-              <textarea required value={answer} onChange={event => {
-                setAnswer(event.target.value)
-                localStorage.setItem(storage, event.target.value)
-              }} aria-describedby="answer-help" />
+            <label className="challenge-field">Answer format
+              <select value={format} onChange={event => setFormat(event.target.value === 'examples' ? 'examples' : 'strategy')}>
+                <option value="strategy">Choose a merge strategy</option>
+                <option value="examples">Sort the public examples</option>
+              </select>
             </label>
-            <p id="answer-help">Use commas between values and one line per case. Your draft is saved in this browser.</p>
+            {format === 'strategy' ? <>
+              <label className="challenge-field">Sort order
+                <select value={order} onChange={event => setOrder(event.target.value === 'descending' ? 'descending' : 'ascending')}>
+                  <option value="ascending">Smallest to largest</option><option value="descending">Largest to smallest</option>
+                </select>
+              </label>
+              <label className="challenge-field">When two values are equal, take the one from
+                <select value={tie} onChange={event => setTie(event.target.value === 'right' ? 'right' : 'left')}>
+                  <option value="left">The left half</option><option value="right">The right half</option>
+                </select>
+              </label>
+              <p>The checker runs your choices on several arrays, including hidden cases. It checks ascending order and whether equal values keep their original order.</p>
+            </> : <>
+              <label className="challenge-field">Sorted values
+                <textarea required value={answer} onChange={event => {
+                  setAnswer(event.target.value)
+                  localStorage.setItem(storage, event.target.value)
+                }} aria-describedby="answer-help" />
+              </label>
+              <p id="answer-help">Use commas between values and one line per case. Your draft is saved in this browser.</p>
+            </>}
             <button className="practice-action" disabled={busy}> {busy ? 'Submitting…' : 'Submit answer'}</button>
             {error && <p className="challenge-error" role="alert">{error}</p>}
             {stale && <button type="button" className="text-action" onClick={() => { setRefresh(refresh + 1); setStale(false); setError('') }}>Load the current revision</button>}
@@ -323,6 +350,17 @@ function Access({ actor }: { actor: Actor }) {
   const result = useRequest<{ items: RoleRequest[] }>(actor, '/role-requests', refresh)
   const [feedback, setFeedback] = useState('')
   const [busy, setBusy] = useState(false)
+  const [user, setUser] = useState<Actor>('student')
+  const [role, setRole] = useState<'ta' | 'professor'>('ta')
+  async function changeRole(method: 'POST' | 'DELETE') {
+    if (!window.confirm((method === 'POST' ? 'Grant ' : 'Remove ') + role + ' access for ' + user + '?')) return
+    setBusy(true)
+    try {
+      await request(actor, '/users/' + user + '/roles/' + role, method)
+      setFeedback(method === 'POST' ? 'Teaching access granted.' : 'Teaching access removed.')
+    } catch (failure) { setFeedback(failure instanceof Error ? failure.message : 'Could not change access.') }
+    finally { setBusy(false) }
+  }
   async function decide(id: string, decision: string) {
     if (!window.confirm('Confirm this role decision?')) return
     setBusy(true)
@@ -345,6 +383,24 @@ function Access({ actor }: { actor: Actor }) {
             </div>}
           </li>
         ))}</ul> : <p>No role requests.</p>}</Result>
+      </section>
+      <section className="challenge-card practice-extra">
+        <h2>Teaching roles</h2>
+        <div className="practice-actions">
+          <label className="challenge-field">Fixture user
+            <select value={user} onChange={event => {
+              const next = fixtureActors.find(value => value === event.target.value)
+              if (next) setUser(next)
+            }}>{fixtureActors.map(value => <option key={value}>{value}</option>)}</select>
+          </label>
+          <label className="challenge-field">Role
+            <select value={role} onChange={event => setRole(event.target.value === 'professor' ? 'professor' : 'ta')}>
+              <option value="ta">TA</option><option value="professor">Professor</option>
+            </select>
+          </label>
+          <button className="practice-action" disabled={busy} onClick={() => void changeRole('POST')}>Grant role</button>
+          <button className="text-action" disabled={busy} onClick={() => void changeRole('DELETE')}>Remove role</button>
+        </div>
         {feedback && <p role="status">{feedback}</p>}
       </section>
     </>
