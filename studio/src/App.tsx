@@ -41,7 +41,7 @@ export function App() {
   const [demo, setDemo] = useState(() => sessionStorage.getItem(demoKey) === 'active')
   const lesson = lessonRoutes.get(path)
   const LessonPage = lesson?.Page
-  const practicePage = /^\/challenges(?:\/[^/]+)?$/.test(path) || /^\/practice\/history(?:\/[^/]+)?$/.test(path) || ['/practice/teaching', '/practice/access'].includes(path)
+  const practicePage = /^\/challenges(?:\/[^/]+)?$/.test(path) || /^\/practice\/(?:history(?:\/[^/]+)?|teaching(?:\/.*)?|access)$/.test(path)
 
   useEffect(() => {
     document.title = lesson ? lesson.title + ' · Algorithm Studio' : titles[path] ?? (practicePage ? 'Practice · Algorithm Studio' : 'Page not found · Algorithm Studio')

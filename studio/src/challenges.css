@@ -21,6 +21,63 @@
 .practice-action:hover:not(:disabled) { background: var(--action-deep); }
 .challenge-error { color: var(--error); }
 @media (max-width: 740px) { .challenge-columns { grid-template-columns: minmax(0, 1fr); } }
+.authoring-crumb { display: flex; gap: 9px; margin: 0 0 22px; color: var(--muted); font-size: 14px; }
+.authoring-crumb a { color: var(--action-deep); font-weight: 650; }
+.authoring-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 18px; margin-block: 20px 26px; }
+.authoring-heading h1 { margin: 4px 0 8px; }
+.authoring-heading p { margin-block: 0; }
+.authoring-heading > a { text-decoration: none; display: inline-flex; align-items: center; }
+.authoring-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.authoring-list { list-style: none; padding: 0; margin: 18px 0 0; }
+.authoring-list li { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; padding-block: 15px; border-top: 1px solid var(--rule); }
+.authoring-list li > div { display: grid; gap: 5px; }
+.authoring-list li span { color: var(--muted); font: 500 12px var(--mono); }
+.authoring-steps { display: flex; gap: 0; list-style: none; padding: 0; margin: 0 0 22px; border-bottom: 1px solid var(--rule); }
+.authoring-steps li { display: flex; align-items: center; gap: 8px; padding: 10px 18px 12px 0; margin-right: 24px; color: var(--muted); font: 600 13px var(--mono); }
+.authoring-steps li[aria-current="step"] { color: var(--action-deep); border-bottom: 3px solid var(--action); }
+.authoring-steps li span { font: 650 14px var(--body); }
+.authoring-editor-layout { grid-template-columns: minmax(0, 1.2fr) minmax(260px, .8fr); }
+.authoring-form, .authoring-section { display: grid; gap: 16px; }
+.authoring-section { padding-bottom: 22px; border-bottom: 1px solid var(--rule); }
+.authoring-section > h2 { margin-bottom: 0; }
+.authoring-section > p:not(.challenge-meta) { margin: 0; color: var(--muted); line-height: 1.5; }
+.authoring-case { padding: 16px; background: #f7f8fc; }
+.authoring-case legend { padding-inline: 6px; font-weight: 700; }
+.authoring-case-actions, .authoring-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+.authoring-case-actions { justify-content: space-between; }
+.authoring-case-actions label { display: flex; gap: 8px; align-items: center; }
+.authoring-actions { padding-top: 4px; }
+.authoring-actions .practice-action, .authoring-actions .problem-run { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; font: 700 14px var(--body); }
+.authoring-actions .text-action { display: inline-flex; align-items: center; gap: 6px; }
+.authoring-actions .is-disabled { color: var(--muted); pointer-events: none; }
+.authoring-preview { position: sticky; top: 20px; align-self: start; }
+.authoring-preview > p:not(.challenge-meta) { color: var(--muted); line-height: 1.5; }
+.student-preview { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--rule); }
+.student-preview > span { color: var(--action-deep); font: 500 12px var(--mono); }
+.student-preview h3 { font: 620 25px/1.1 var(--display); margin: 12px 0 8px; }
+.student-preview > p { line-height: 1.5; }
+.student-preview h4 { margin-block: 20px 8px; }
+.preview-example { padding: 12px; margin-block: 10px; background: #f4f5fb; border: 1px solid #dce1f1; border-radius: 7px; }
+.preview-example p { margin: 8px 0 0; }
+.preview-example code { font: 500 13px var(--mono); }
+.authoring-template { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--rule); }
+.authoring-template p { margin: 6px 0; }
+.authoring-template span { color: var(--muted); font-size: 13px; line-height: 1.45; display: block; }
+.authoring-validation { padding: 14px 16px; border-radius: 7px; border: 1px solid var(--rule); }
+.authoring-validation h3 { margin: 0 0 8px; font: 650 17px var(--body); }
+.authoring-validation p, .authoring-validation ul { margin: 0; }
+.authoring-validation ul { padding-left: 20px; }
+.authoring-validation.is-valid { background: #edf5ed; border-color: #91b49a; }
+.authoring-validation.has-issues { background: #fff1e9; border-color: #c57b5b; }
+.authoring-review-layout { grid-template-columns: minmax(0, 1.1fr) minmax(280px, .9fr); }
+.authoring-review-layout > section > h3 { margin-top: 24px; }
+.authoring-review-layout > aside { align-self: start; }
+@media (max-width: 740px) {
+  .authoring-lists, .authoring-editor-layout, .authoring-review-layout { grid-template-columns: minmax(0, 1fr); }
+  .authoring-preview { position: static; }
+  .authoring-list li { align-items: flex-start; }
+  .authoring-steps li { margin-right: 12px; padding-right: 4px; }
+}
 .practice-extra { margin-top: 22px; }
 .practice-extra input[type="file"] { display: block; max-width: 100%; margin-top: 6px; }
 
