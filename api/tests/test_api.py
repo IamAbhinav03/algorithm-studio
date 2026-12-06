@@ -1,19 +1,36 @@
 import os
+from uuid import uuid4
 import pytest
+from psycopg import sql
+from psycopg.conninfo import make_conninfo
 from fastapi.testclient import TestClient
 from app.db import setup, connect
 from app.main import app
 
 @pytest.fixture
 def client(monkeypatch):
-    url=os.getenv('STUDIO_TEST_DATABASE_URL')
-    if not url: pytest.skip('STUDIO_TEST_DATABASE_URL must point to a separate test database')
-    monkeypatch.setenv('STUDIO_DATABASE_URL',url)
-    monkeypatch.setenv('STUDIO_ENABLE_FIXTURES','true')
+    url = os.getenv('STUDIO_TEST_DATABASE_URL')
+    if not url:
+        pytest.skip('STUDIO_TEST_DATABASE_URL must point to a separate test database')
+
+    schema_name = 'studio_test_' + uuid4().hex
+    schema = sql.Identifier(schema_name)
+    monkeypatch.setenv('STUDIO_DATABASE_URL', url)
     with connect() as conn:
-        conn.execute('DROP TABLE IF EXISTS resources, reward_preferences, fixture_seeds, feedback, attempts, publications, challenges, role_requests, roles, users CASCADE')
-    setup(); setup()
-    return TestClient(app)
+        conn.execute(sql.SQL('CREATE SCHEMA {}').format(schema))
+
+    try:
+        monkeypatch.setenv('STUDIO_DATABASE_URL', make_conninfo(url, options='-c search_path=' + schema_name))
+        monkeypatch.setenv('STUDIO_ENABLE_FIXTURES', 'true')
+        setup()
+        setup()
+        with TestClient(app) as test_client:
+            yield test_client
+    finally:
+        monkeypatch.setenv('STUDIO_DATABASE_URL', url)
+        with connect() as conn:
+            conn.execute(sql.SQL('DROP SCHEMA {} CASCADE').format(schema))
+
 
 def test_roles_and_fixture_gating(client,monkeypatch):
     student={'X-Studio-Actor':'student'}; admin={'X-Studio-Actor':'admin'}
