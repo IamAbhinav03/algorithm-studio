@@ -124,3 +124,5 @@ Independent review of the feature commits used Chromium, Vitest and isolated Pos
 Preserve this record alongside the CI result. A planned case is not a result. Tests that exercise destructive operations must use generated schemas or a disposable test database.
 
 The committed Playwright suite passed five journeys covering all lesson links, sorting and packing comparison, saved strategy results and cross-student denial, compact layouts, and staff publication with hidden-case privacy. The isolated database suite passed five tests and left no test schemas behind. Worker histories share checkpoint replay in Merge Sort, Quicksort, Activity Selection and dynamic-programming Knapsack. The other four lessons use common controls over bounded worker results. Per-batch backpressure across all workers remains open.
+
+After the checkpoint migrations, the independent frontend rerun passed 27 tests across 9 files, TypeScript and the production build. Chrome checks confirmed Quicksort keyboard/seek/restart and repeated edits, Activity Selection overlap and touching endpoints, and Knapsack backtracking and recalculation after changing capacity.
