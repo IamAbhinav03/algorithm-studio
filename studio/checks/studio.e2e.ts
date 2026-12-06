@@ -135,7 +135,7 @@ test('redesigned workbenches show fractional, matrix, and search decisions from 
   await expect(page.getByRole('heading', { name: 'Search tree' })).toBeVisible()
   await page.getByRole('button', { name: 'Collapse A', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Expand A', exact: true })).toBeVisible()
-  await page.getByLabel('Display', { exact: true }).selectOption('summary')
+  await page.getByRole('combobox', { name: 'Display', exact: true }).selectOption('summary')
   await page.getByLabel('Node budget', { exact: true }).fill('1')
   await page.getByRole('button', { name: 'Run search' }).click()
   await expect(page.getByRole('heading', { name: 'Retained decisions' })).toBeVisible()
