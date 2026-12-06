@@ -81,7 +81,7 @@ export function App() {
       </header>
 
       <main id="main-content" tabIndex={-1}>
-        {path === '/' ? <Landing /> : path === '/lessons' ? <Catalogue /> : path === '/compare' ? <Comparison /> : LessonPage && lesson ? <><LessonPage /><LessonGuide path={path} /></> : practicePage ? <ChallengeWorkspace path={path} /> : path === '/sign-in' ? (
+        {path === '/' ? <Landing /> : path === '/lessons' ? <Catalogue /> : path === '/compare' ? <Comparison /> : LessonPage && lesson ? <><LessonGuide path={path} /><LessonPage /></> : practicePage ? <ChallengeWorkspace path={path} /> : path === '/sign-in' ? (
           <SignIn onDemo={enterDemo} />
         ) : (
           <section className="shell missing-page">
