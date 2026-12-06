@@ -1,0 +1,37 @@
+.lesson-contents { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; column-gap: 28px; padding-block: 13px 4px; font-size: 14px; color: var(--muted); }
+.lesson-contents div { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.lesson-contents a { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; text-underline-offset: 4px; }
+.lesson-contents-title { text-decoration: none; }
+.lesson-contents-title span { color: var(--rule); margin-inline: 3px; }
+.lesson-contents-title:hover { text-decoration: underline; }
+.lesson-guide { border-top: 1px solid var(--rule); padding-block: 56px var(--section-gap); }
+.lesson-guide, .guide-complexity, #lesson-visualizer { scroll-margin-top: 18px; }
+.lesson-guide h2, .lesson-guide h3, .lesson-guide h4 { margin: 0; font-family: var(--display); font-weight: 600; letter-spacing: -.035em; line-height: 1.12; }
+.lesson-guide h2 { font-size: clamp(43px, 7vw, 74px); }
+.lesson-guide h3 { font-size: clamp(26px, 4vw, 40px); }
+.lesson-guide h4 { font-size: 22px; }
+.lesson-guide p, .lesson-guide dd { line-height: 1.6; }
+.lesson-guide header > p:last-child { max-width: 63ch; font-size: clamp(17px, 2vw, 21px); color: var(--muted); }
+.guide-label { color: var(--action-deep); font-weight: 700; margin: 0 0 8px; }
+.guide-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .78fr); gap: clamp(20px, 5vw, 64px); margin-top: 34px; align-items: start; }
+.guide-example { font: 550 14px/1.7 var(--mono); background: var(--board); border-radius: 7px; padding: 10px 14px; overflow-wrap: anywhere; }
+.guide-steps { margin: 0; padding: 10px 0 0 28px; }
+.guide-steps li { padding: 3px 0 14px 10px; }
+.guide-steps li::marker { color: var(--action-deep); font: 650 15px var(--mono); }
+.guide-steps p { margin: 4px 0 0; color: var(--muted); }
+.guide-code { padding: clamp(16px, 3vw, 24px); border: 1px solid var(--rule); border-radius: 12px; background: #fffdf8; }
+.guide-code pre { margin: 16px 0 0; padding: 14px; border-radius: 7px; overflow: auto; font: 13px/1.7 var(--mono); color: var(--paper); background: var(--ink); }
+.guide-complexity { margin-block: 30px; padding-block: 22px; border-block: 1px solid var(--rule); }
+.guide-complexity dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.guide-complexity dl > div { background: #fffdf8; border: 1px solid var(--rule); border-radius: 9px; padding: 16px; }
+.guide-complexity dt { display: grid; gap: 4px; font-weight: 700; }
+.guide-complexity dt strong { color: var(--action-deep); font: 600 14px/1.45 var(--mono); }
+.guide-complexity dd { margin: 8px 0 0; color: var(--muted); }
+.guide-note { color: var(--muted); font-size: 14px; }
+.guide-experiment { max-width: 65ch; }
+.guide-experiment p { margin-block: 8px 0; }
+@media (max-width: 750px) {
+  .guide-columns, .guide-complexity dl { grid-template-columns: minmax(0, 1fr); }
+  .lesson-contents { align-items: start; flex-direction: column; }
+  .lesson-contents div { gap: 2px 14px; }
+}

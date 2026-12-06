@@ -1,3 +1,4 @@
+import { VisualizerTools } from './VisualizerTools'
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { ArrowLeft, ArrowRight, Play, Pause, RotateCcw, Square, SlidersHorizontal } from 'lucide-react'
 import { Prediction } from './Prediction'
@@ -229,7 +230,7 @@ export function Lesson() {
           </form>
         </section>
 
-        <section className="workbench" id="workbench" aria-labelledby="workbench-title" onKeyDown={keyboard} tabIndex={0}>
+        <section className="workbench" id="lesson-visualizer" aria-labelledby="workbench-title" onKeyDown={keyboard} tabIndex={0}><VisualizerTools />
           <header className="bench-header">
             <h2 id="workbench-title" ref={heading} tabIndex={-1}>The merge workbench</h2>
             <div className="range-label">Input {values.map((value, i) => <span key={i}>{value}{i < values.length - 1 ? ',' : ''}</span>)}</div>
