@@ -4,11 +4,18 @@ import psycopg
 from psycopg.rows import dict_row
 
 
+class DatabaseUnavailable(RuntimeError):
+    pass
+
+
 def connect():
     url = os.environ.get('STUDIO_DATABASE_URL')
-    if not url:
-        raise RuntimeError('STUDIO_DATABASE_URL is required')
-    return psycopg.connect(url, row_factory=dict_row)
+    if not url or url.startswith('@Microsoft.KeyVault('):
+        raise DatabaseUnavailable('Database connection is not configured')
+    try:
+        return psycopg.connect(url, row_factory=dict_row)
+    except psycopg.OperationalError as exc:
+        raise DatabaseUnavailable('Database connection failed') from exc
 
 
 def migrate(cur):
