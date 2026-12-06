@@ -1,0 +1,10 @@
+.step-controls, .step-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.step-controls { gap: 12px 18px; border-top: 1px solid var(--rule); padding: 12px clamp(12px, 3vw, 24px); background: #fffdf8; }
+.step-buttons button, .step-speed select { display: inline-flex; align-items: center; gap: 6px; min-height: var(--control-height); border: 1px solid var(--action); border-radius: var(--control-radius); background: #fffdf8; color: var(--action-deep); padding: 6px 10px; font-weight: 700; }
+.step-buttons button:hover:not(:disabled) { background: var(--board); }
+.step-buttons .step-play { background: var(--action); color: white; }
+.step-buttons .step-play:hover:not(:disabled) { background: var(--action-deep); }
+.step-seek, .step-speed { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.step-seek { flex: 1; min-width: min(100%, 175px); }
+.step-seek span { white-space: nowrap; }
+.step-seek input { flex: 1; min-width: 45px; accent-color: var(--action); }
