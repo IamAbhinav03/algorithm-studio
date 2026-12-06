@@ -6,9 +6,10 @@ export function calculate(items: Item[], capacity: number) {
   let remaining=capacity, total=0
   const picks: Pick[]=[]
   for (const {item,index} of sorted) {
-    const fraction=Math.min(1,remaining/item.weight)
-    remaining-=fraction*item.weight
-    total+=fraction*item.value
+    const weightTaken = Math.min(item.weight, remaining)
+    const fraction = weightTaken / item.weight
+    remaining -= weightTaken
+    total += weightTaken * item.value / item.weight
     picks.push({item,index,fraction,remaining,total})
   }
   return {picks,total}
