@@ -1,27 +1,36 @@
 import { StepControls } from './StepControls'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { Step } from './quickTrace'
+import { unpackSnapshots } from './snapshot-adapter'
+import type { PlaybackHistory } from './playback'
 import './quick.css'
 
 export function QuickSort() {
   const [input, setInput] = useState('4, 7, 2, 5')
-  const [steps, setSteps] = useState<Step[]>([])
+  const [steps, setSteps] = useState<PlaybackHistory<Step> | null>(null)
   const [index, setIndex] = useState(0)
   const [guess, setGuess] = useState<'left' | 'right' | null>(null)
   const [error, setError] = useState('')
   const worker = useRef<Worker | null>(null)
   const runId = useRef(0)
-  const step = steps[index]
+  const step = steps?.at(index)
   function start(values: number[]) {
     worker.current?.terminate()
     const id = ++runId.current
     const next = new Worker(new URL('./quick.worker.ts', import.meta.url), { type: 'module' })
     worker.current = next
-    setSteps([]); setIndex(0); setError('')
+    setSteps(null); setIndex(0); setError('')
     next.onmessage = event => {
       if (event.data.id !== runId.current) return
       if (event.data.error) setError(event.data.error)
-      else setSteps(event.data.steps)
+      else {
+        try { setSteps(unpackSnapshots(id, event.data.trace, (value): value is Step => {
+          if (!value || typeof value !== 'object') return false
+          const s = value as Step
+          return Array.isArray(s.values) && s.values.every(Number.isInteger) && Number.isInteger(s.low) && Number.isInteger(s.high) && (s.pivot === null || Number.isInteger(s.pivot)) && (s.scan === null || Number.isInteger(s.scan)) && Number.isInteger(s.boundary) && typeof s.message === 'string'
+        })) }
+        catch { setError('The playback history could not be loaded.') }
+      }
       next.terminate(); if (worker.current === next) worker.current = null
     }
     next.onerror = () => { if (id === runId.current) setError('The run could not start. Try again.'); next.terminate() }
@@ -37,7 +46,7 @@ export function QuickSort() {
   return <div className="quick shell">
     <section className="quick-intro"><div><p className="quick-kicker">Divide and conquer · Quicksort</p><h1>Where does<br/>4 belong?</h1><p>The pivot is 5. Should 4 go to its left or right?</p><div className="quick-choices"><button onClick={() => setGuess('left')}>Left of 5</button><button onClick={() => setGuess('right')}>Right of 5</button></div>{guess && <p role="status"><strong>{guess === 'left' ? 'Exactly.' : 'Try the left side.'}</strong> 4 is less than 5. During partition, values at most the pivot move left.</p>}</div><figure className="quick-picture"><span>Compare</span><div><b>4</b><i>≤</i><b>5</b></div><figcaption>4 is the current value. 5 is the pivot.</figcaption></figure></section>
     <section className="quick-work" aria-labelledby="quick-title"><div className="quick-head"><div><h2 id="quick-title">Follow the partition.</h2><p>Each pass places the last value of a range in its final position.</p></div><form onSubmit={run}><label htmlFor="quick-input">Your list</label><div><input id="quick-input" value={input} onChange={e => setInput(e.target.value)} aria-describedby="quick-help" aria-invalid={!!error}/><button>Run</button></div><small id="quick-help" role={error ? 'alert' : undefined}>{error || '1–12 whole numbers, from −999 to 999.'}</small></form></div>
-      {step && <><div className="quick-stage"><div className="quick-stage-top"><span>Active range {step.low + 1}–{step.high + 1}</span><span>Step {index + 1} of {steps.length}</span></div><div className="quick-values">{step.values.map((value, i) => <div className={'quick-value ' + (i === step.pivot ? 'pivot ' : '') + (i === step.scan ? 'scan ' : '') + (i < step.low || i > step.high ? 'outside' : '')} key={i}><small>{i === step.pivot ? 'Pivot' : i === step.scan ? 'Comparing' : '\u00a0'}</small><b>{value}</b><span>{i + 1}</span></div>)}</div><p role="status">{step.message}</p><p className="quick-hint">Left partition: {Math.max(0, step.boundary - step.low)} values.</p></div><StepControls count={steps.length} cursor={index} seek={setIndex} cancel={() => { ++runId.current; worker.current?.terminate(); worker.current = null }} /></>}
+      {step && <><div className="quick-stage"><div className="quick-stage-top"><span>Active range {step.low + 1}–{step.high + 1}</span><span>Step {index + 1} of {steps!.length}</span></div><div className="quick-values">{step.values.map((value, i) => <div className={'quick-value ' + (i === step.pivot ? 'pivot ' : '') + (i === step.scan ? 'scan ' : '') + (i < step.low || i > step.high ? 'outside' : '')} key={i}><small>{i === step.pivot ? 'Pivot' : i === step.scan ? 'Comparing' : '\u00a0'}</small><b>{value}</b><span>{i + 1}</span></div>)}</div><p role="status">{step.message}</p><p className="quick-hint">Left partition: {Math.max(0, step.boundary - step.low)} values.</p></div><StepControls count={steps!.length} cursor={index} seek={setIndex} cancel={() => { ++runId.current; worker.current?.terminate(); worker.current = null }} /></>}
     </section><section className="quick-note"><h2>What about equal values?</h2><p>This version moves values equal to the pivot into the left partition. Swaps can change their original order, so this quicksort is not stable.</p></section>
   </div>
 }
