@@ -1,10 +1,10 @@
 import { StepControls } from './StepControls'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { ArrowDownRight, ArrowRight } from 'lucide-react'
+import { isActivityDecision, type Activity, type Decision } from './activity-trace'
+import { unpackSnapshots, type SnapshotTrace } from './snapshot-adapter'
+import type { PlaybackHistory } from './playback'
 import './activity.css'
-
-type Activity = { start: number; end: number; id: number }
-type Decision = Activity & { accepted: boolean; prior: number }
 
 const example = '1-4, 3-5, 4-7, 5-9'
 
@@ -42,7 +42,7 @@ function TimeAxis({ start, finish }: { start: number; finish: number }) {
 }
 
 function DecisionDetail({ decision }: { decision: Decision }) {
-  if (decision.prior === -Infinity) return <>It finishes first, leaving the room free at <strong>{decision.end}</strong>.</>
+  if (decision.prior === null) return <>It finishes first, leaving the room free at <strong>{decision.end}</strong>.</>
   if (decision.start === decision.prior) return <>It starts at <strong>{decision.start}</strong>, exactly when the last activity ends.</>
   return (
     <>It starts at <strong>{decision.start}</strong>, {decision.accepted ? 'after' : 'before'} the last activity ends at <strong>{decision.prior}</strong>.</>
@@ -56,15 +56,18 @@ export function Activity() {
   const [inputError, setInputError] = useState('')
   const [runError, setRunError] = useState('')
   const [choice, setChoice] = useState<number | null>(null)
-  const [decisions, setDecisions] = useState<Decision[]>([])
+  const [history, setHistory] = useState<PlaybackHistory<Decision>>()
   const inputRef = useRef<HTMLInputElement>(null)
   const run = useRef(0)
 
   useEffect(() => {
     const id = ++run.current
     const worker = new Worker(new URL('./activity.worker.ts', import.meta.url), { type: 'module' })
-    worker.onmessage = ({ data: result }: MessageEvent<{ id: number; decisions: Decision[] }>) => {
-      if (result.id === run.current) setDecisions(result.decisions)
+    worker.onmessage = ({ data: result }: MessageEvent<{ id: number; trace: SnapshotTrace<Decision> }>) => {
+      if (result.id === run.current) {
+        try { setHistory(unpackSnapshots(id, result.trace, isActivityDecision)) }
+        catch { setRunError('The schedule could not be loaded. Try again.') }
+      }
       worker.terminate()
     }
     worker.onerror = () => {
@@ -80,7 +83,7 @@ export function Activity() {
       const activities = parse(value)
       run.current++
       setData(activities)
-      setDecisions([])
+      setHistory(undefined)
       setIndex(0)
       setInputError('')
       setRunError('')
@@ -95,7 +98,8 @@ export function Activity() {
     startRun(input)
   }
 
-  const active = decisions[index]
+  const decisions = history ? Array.from({ length: history.length }, (_, position) => history.at(position)!) : []
+  const active = history?.at(index)
   const minimum = Math.min(...data.map(activity => activity.start))
   const maximum = Math.max(...data.map(activity => activity.end))
   const kept = decisions.slice(0, index + 1).filter(activity => activity.accepted).length
@@ -164,7 +168,7 @@ export function Activity() {
               <div className="activity-timeline" role="group" aria-label="Bookings ordered by finish time">
                 <div className="activity-timeline-heading">
                   <strong>Earliest finish first</strong>
-                  {active.prior !== -Infinity && <span><i aria-hidden="true" /> Last finish: {active.prior}</span>}
+                  {active.prior !== null && <span><i aria-hidden="true" /> Last finish: {active.prior}</span>}
                 </div>
                 <ol className="activity-rows">
                   {decisions.map((booking, position) => {
@@ -178,7 +182,7 @@ export function Activity() {
                             left: percent(booking.start, minimum, maximum),
                             width: percent(minimum + booking.end - booking.start, minimum, maximum),
                           }} />
-                          {active.prior !== -Infinity && <span className="activity-cutoff" style={{ left: percent(active.prior, minimum, maximum) }} />}
+                          {active.prior !== null && <span className="activity-cutoff" style={{ left: percent(active.prior, minimum, maximum) }} />}
                         </div>
                         <span className={`activity-state ${state}`}>{pending ? 'Waiting' : booking.accepted ? 'Keep' : 'Skip'}</span>
                       </li>
