@@ -10,3 +10,9 @@
   .matrix-chain .item-card { padding: 6px; }
   .matrix-chain .item-card small { font-size: 10px; }
 }
+.fractional-lesson .knapsack-setup fieldset { min-width: 0; max-width: 100%; flex-wrap: wrap; }
+@media (max-width: 460px) {
+  .fractional-lesson .item-cards { gap: 6px; }
+  .fractional-lesson .item-card { padding: 6px; }
+  .fractional-lesson .knapsack-setup fieldset { width: 100%; }
+}
