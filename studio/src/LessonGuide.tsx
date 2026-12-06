@@ -13,6 +13,7 @@ export function LessonGuide({ path }: { path: string }) {
         <h2 id="lesson-guide-title">{guide.title}</h2>
         <p>{guide.idea}</p>
       </header>
+      <p className="guide-map">Read the idea, follow a worked example, then use the visualizer to inspect each decision.</p>
       <div className="guide-columns">
         <section aria-labelledby="guide-example">
           <h3 id="guide-example">Worked example</h3>

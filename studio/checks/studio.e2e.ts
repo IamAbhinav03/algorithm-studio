@@ -103,7 +103,7 @@ test('every lesson has a guide and can expand its visualizer without losing its 
   for (const lesson of ['merge-sort', 'quicksort', 'activity-selection', 'knapsack-dp', 'knapsack-bnb', 'fractional-knapsack', 'matrix-chain', 'travelling-salesperson']) {
     await page.goto('/lessons/' + lesson)
     await expect(page.getByRole('article')).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Time and space complexity' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Complexity analysis' })).toBeVisible()
     const visualizer = page.locator('#lesson-visualizer')
     await expect(visualizer.getByRole('slider', { name: 'Step', exact: true })).toBeEnabled()
     await visualizer.getByRole('slider', { name: 'Step', exact: true }).press('ArrowRight')
