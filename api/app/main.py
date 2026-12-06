@@ -22,7 +22,8 @@ class Publish(BaseModel):
 class Submission(BaseModel):
     submission_id: str = Field(min_length=1, max_length=128)
     publication_id: int
-    answer: list[int] = Field(max_length=100)
+    answer: list[int] | None = Field(default=None, max_length=100)
+    answers: list[list[int]] | None = Field(default=None, max_length=100)
 
 def actor(cur, header):
     if os.getenv('STUDIO_ENABLE_FIXTURES', '').lower() != 'true' or not header:
@@ -57,7 +58,7 @@ def public_out(row, detail=False):
     return result
 
 def receipt(row):
-    return {k:row[k] for k in ('submission_id','challenge_id','publication_id','status','score')}
+    return {k:row[k] for k in ('submission_id','challenge_id','publication_id','status','score','rubric','scored_cases','total_cases')}
 
 @app.get('/health')
 def health(): return {'status':'ok'}
@@ -172,20 +173,26 @@ def challenge(challenge_id: int):
 def submit(challenge_id: int, body: Submission, x_studio_actor: str | None = Header(default=None)):
     with connect() as conn, conn.cursor() as cur:
         user=actor(cur,x_studio_actor); require(user,'student')
+        if (body.answer is None) == (body.answers is None): raise HTTPException(422,'Supply exactly one of answer or answers')
+        submitted = {'answer': body.answer} if body.answer is not None else {'answers': body.answers}
         # Serialize retries, including when two requests arrive before either inserts.
         cur.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',(user['id']+':'+body.submission_id,))
         cur.execute('SELECT * FROM attempts WHERE student_id=%s AND submission_id=%s',(user['id'],body.submission_id)); existing=cur.fetchone()
         if existing:
-            if existing['challenge_id'] != challenge_id or existing['publication_id'] != body.publication_id or existing['answer'] != body.answer: raise HTTPException(409,'Submission ID already used with different content')
+            if existing['challenge_id'] != challenge_id or existing['publication_id'] != body.publication_id or existing['answer'] != submitted and not (body.answer is not None and existing['answer'] == body.answer): raise HTTPException(409,'Submission ID already used with different content')
             return receipt(existing)
         cur.execute('SELECT current_publication_id FROM challenges WHERE id=%s FOR UPDATE',(challenge_id,)); row=cur.fetchone()
         if not row: raise HTTPException(404,'Challenge not found')
         if row['current_publication_id'] != body.publication_id: raise HTTPException(409,'Publication is stale')
         cur.execute('SELECT content FROM publications WHERE id=%s',(body.publication_id,)); content=cur.fetchone()['content']
-        # Local practice: one answer corresponds to the first public case; hidden cases are reserved for future checker semantics.
-        case=next(c for c in content['cases'] if c['public'])
-        score=100 if body.answer == case['expected'] else 0
-        cur.execute("INSERT INTO attempts VALUES (%s,%s,%s,%s,%s,'scored',%s) RETURNING *",(user['id'],body.submission_id,challenge_id,body.publication_id,Jsonb(body.answer),score))
+        public_cases=[c for c in content['cases'] if c['public']]
+        answers=[body.answer] if body.answer is not None else body.answers
+        if len(answers) != (1 if body.answer is not None else len(public_cases)):
+            raise HTTPException(422,'Provide one answer for each public case')
+        if any(len(a) > 100 for a in answers): raise HTTPException(422,'Answer too long')
+        score=round(100 * sum(a == c['expected'] for a,c in zip(answers,public_cases)) / len(answers))
+        rubric='first-public-case' if body.answer is not None else 'all-public-cases'
+        cur.execute("INSERT INTO attempts(student_id,submission_id,challenge_id,publication_id,answer,status,score,rubric,scored_cases,total_cases) VALUES (%s,%s,%s,%s,%s,'scored',%s,%s,%s,%s) RETURNING *",(user['id'],body.submission_id,challenge_id,body.publication_id,Jsonb(submitted),score,rubric,len(answers),len(public_cases)))
         return receipt(cur.fetchone())
 
 @app.get('/api/attempts')
@@ -200,3 +207,44 @@ def attempt(submission_id: str, x_studio_actor: str | None = Header(default=None
         user=actor(cur,x_studio_actor); cur.execute('SELECT * FROM attempts WHERE student_id=%s AND submission_id=%s',(user['id'],submission_id)); row=cur.fetchone()
         if not row: raise HTTPException(404,'Attempt not found')
         return receipt(row)
+
+class FeedbackInput(BaseModel):
+    text: str = Field(min_length=1, max_length=4000)
+
+def staff_attempt(cur, user, student_id, submission_id):
+    require(user,'ta','professor','admin')
+    cur.execute('SELECT a.*, c.owner_id FROM attempts a JOIN challenges c ON c.id=a.challenge_id WHERE a.student_id=%s AND a.submission_id=%s',(student_id,submission_id))
+    row=cur.fetchone()
+    if not row: raise HTTPException(404,'Attempt not found')
+    if row['owner_id'] != user['id'] and 'admin' not in user['roles']: raise HTTPException(403,'Access denied')
+    return row
+
+@app.get('/api/staff/attempts')
+def staff_attempts(x_studio_actor: str | None = Header(default=None)):
+    with connect() as conn, conn.cursor() as cur:
+        user=actor(cur,x_studio_actor); require(user,'ta','professor','admin')
+        cur.execute('SELECT a.* FROM attempts a JOIN challenges c ON c.id=a.challenge_id WHERE c.owner_id=%s OR %s ORDER BY a.student_id,a.submission_id',(user['id'],'admin' in user['roles']))
+        return {'items':[{'student_id':r['student_id'],**receipt(r)} for r in cur.fetchall()]}
+
+@app.post('/api/staff/attempts/{student_id}/{submission_id}/feedback', status_code=201)
+def add_feedback(student_id: str, submission_id: str, body: FeedbackInput, x_studio_actor: str | None = Header(default=None)):
+    with connect() as conn, conn.cursor() as cur:
+        user=actor(cur,x_studio_actor); staff_attempt(cur,user,student_id,submission_id)
+        cur.execute('INSERT INTO feedback(student_id,submission_id,author_id,text) VALUES (%s,%s,%s,%s) RETURNING id,text,author_id',(student_id,submission_id,user['id'],body.text))
+        return cur.fetchone()
+
+@app.get('/api/staff/attempts/{student_id}/{submission_id}/feedback')
+def staff_feedback(student_id: str, submission_id: str, x_studio_actor: str | None = Header(default=None)):
+    with connect() as conn, conn.cursor() as cur:
+        user=actor(cur,x_studio_actor); staff_attempt(cur,user,student_id,submission_id)
+        cur.execute('SELECT id,text,author_id FROM feedback WHERE student_id=%s AND submission_id=%s ORDER BY id',(student_id,submission_id))
+        return {'items':cur.fetchall()}
+
+@app.get('/api/attempts/{submission_id}/feedback')
+def student_feedback(submission_id: str, x_studio_actor: str | None = Header(default=None)):
+    with connect() as conn, conn.cursor() as cur:
+        user=actor(cur,x_studio_actor)
+        cur.execute('SELECT 1 FROM attempts WHERE student_id=%s AND submission_id=%s',(user['id'],submission_id))
+        if not cur.fetchone(): raise HTTPException(404,'Attempt not found')
+        cur.execute('SELECT id,text,author_id FROM feedback WHERE student_id=%s AND submission_id=%s ORDER BY id',(user['id'],submission_id))
+        return {'items':cur.fetchall()}

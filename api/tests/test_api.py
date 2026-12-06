@@ -11,7 +11,7 @@ def client(monkeypatch):
     monkeypatch.setenv('STUDIO_DATABASE_URL',url)
     monkeypatch.setenv('STUDIO_ENABLE_FIXTURES','true')
     with connect() as conn:
-        conn.execute('DROP TABLE IF EXISTS attempts, publications, challenges, role_requests, roles, users CASCADE')
+        conn.execute('DROP TABLE IF EXISTS fixture_seeds, feedback, attempts, publications, challenges, role_requests, roles, users CASCADE')
     setup(); setup()
     return TestClient(app)
 
@@ -39,3 +39,22 @@ def test_publication_retry_and_privacy(client):
     assert client.post(f'/api/challenges/{cid}/attempts',headers=student,json=body).json()==first.json()
     assert client.get('/api/attempts/one',headers={'X-Studio-Actor':'student-2'}).status_code==404
     assert client.post(f'/api/staff/challenges/{cid}/publish',headers=staff,json={'revision':1}).status_code==409
+
+
+def test_sample_and_feedback(client):
+    from app.seed_sample import seed
+    assert seed() == seed()
+    assert len(client.get('/api/challenges').json()['items']) == 1
+    challenge=client.get('/api/challenges').json()['items'][0]
+    student={'X-Studio-Actor':'student'}; staff={'X-Studio-Actor':'professor'}
+    path=f"/api/challenges/{challenge['id']}/attempts"
+    body={'submission_id':'sample','publication_id':challenge['publication_id'],'answers':[[2,2,4,7]]}
+    result=client.post(path,headers=student,json=body)
+    assert result.status_code==200 and result.json()['rubric']=='all-public-cases'
+    assert result.json()['scored_cases']==1
+    assert len(client.get('/api/staff/attempts',headers=staff).json()['items'])==1
+    feedback='/api/staff/attempts/student/sample/feedback'
+    assert client.post(feedback,headers={'X-Studio-Actor':'ta'},json={'text':'Good work'}).status_code==403
+    assert client.post(feedback,headers=staff,json={'text':'Good work'}).status_code==201
+    assert client.get('/api/attempts/sample/feedback',headers=student).json()['items'][0]['text']=='Good work'
+    assert client.get('/api/attempts/sample/feedback',headers={'X-Studio-Actor':'student-2'}).status_code==404
