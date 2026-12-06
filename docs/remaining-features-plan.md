@@ -108,3 +108,17 @@ Attach PDFs to a publication or attempt using an adapter over private local file
 - Add CI for frontend build/unit checks, backend unit and PostgreSQL integration, and browser journeys per role. Retain failure artifacts and report actual counts. Independently compare algorithms against small exhaustive oracles and displayed traces against known examples.
 - For performance record machine/browser, workload, latency, retained bytes and stop reason. Treat browser smoke results, case coverage and performance measurements as separate evidence.
 - Deliver start/stop/reset and test commands for a clean checkout. Verify local PostgreSQL, migrations, repeatable fixture seed, FastAPI health and the proxied frontend. Keep live development data separate from test data. Add no hosted deployment or institutional identity wiring.
+
+## Review evidence
+
+Independent review of the feature commits used Chromium, Vitest and isolated PostgreSQL databases. Browser assertions used fixture identities. The local database now also contains synthetic attempts and a pending TA request from the browser checks.
+
+| Area | Independent evidence |
+| --- | --- |
+| Fractional Knapsack and Matrix-Chain Ordering | 6 checked-in unit cases passed on the feature commits. Separate enumerators checked 360 fractional instances and 140 matrix chains. The expected 240 and 4,500 examples were inspected in Chrome. |
+| Branch and Bound algorithms | 8 checked-in cases passed. Independent checks compared 50 knapsack inputs with subset enumeration and 25 symmetric graphs with permutation enumeration, including bound admissibility and incomplete search budgets. |
+| Local practice API | The PostgreSQL suite passed at each API milestone, reaching 5 cases at ee55744. Independent probes covered fixture gating, rejection paths, real PostgreSQL publication races, idempotent submissions, role and feedback permissions, hidden-case confidentiality, PDF bytes and access, and opted-in rankings. Concurrent duplicate submissions created one row. |
+| Integrated browser | Desktop comparison returned 2, 2, 4, 7 for both sorts and value 7 for both packing strategies. Merge Sort rewound and restarted. Eight routes fit at 320px after layout fixes. Synthetic strategy and public-example submissions scored and persisted. A second student could not read the first student's attempt. |
+| Remaining verification | Collect a full branch-coverage report, measure runtime and memory on a lower-powered laptop, run a broader assistive-technology and zoom review, and add fault injection for file-store interruptions and evaluator recovery. Local practice currently implements the merge-sort challenge template. The course rubric remains open. |
+
+Preserve this record alongside the CI result. A planned case is not a result. Tests that exercise destructive operations must use generated schemas or a disposable test database.
