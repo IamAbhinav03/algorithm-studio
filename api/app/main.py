@@ -19,11 +19,16 @@ class Draft(BaseModel):
     revision: int | None = None
 class Publish(BaseModel):
     revision: int
+class Strategy(BaseModel):
+    order: Literal['ascending','descending']
+    tie: Literal['left','right']
+
 class Submission(BaseModel):
     submission_id: str = Field(min_length=1, max_length=128)
     publication_id: int
     answer: list[int] | None = Field(default=None, max_length=100)
     answers: list[list[int]] | None = Field(default=None, max_length=100)
+    strategy: Strategy | None = None
 
 def actor(cur, header):
     if os.getenv('STUDIO_ENABLE_FIXTURES', '').lower() != 'true' or not header:
@@ -169,12 +174,44 @@ def challenge(challenge_id: int):
         if not row: raise HTTPException(404,'Challenge not found')
         return public_out(row,True)
 
+def strategy_passes(values, strategy):
+    """Run only server-owned merge logic on (value, original-index) tokens."""
+    def merge_sort(tokens):
+        if len(tokens) < 2:
+            return tokens
+        middle=len(tokens)//2
+        left=merge_sort(tokens[:middle])
+        right=merge_sort(tokens[middle:])
+        output=[]
+        i=j=0
+        while i < len(left) and j < len(right):
+            a,b=left[i][0],right[j][0]
+            if a == b:
+                take_left=strategy.tie == 'left'
+            elif strategy.order == 'ascending':
+                take_left=a < b
+            else:
+                take_left=a > b
+            if take_left:
+                output.append(left[i]); i+=1
+            else:
+                output.append(right[j]); j+=1
+        return output + left[i:] + right[j:]
+    tokens=[(value,index) for index,value in enumerate(values)]
+    return merge_sort(tokens) == sorted(tokens, key=lambda token:(token[0],token[1]))
+
 @app.post('/api/challenges/{challenge_id}/attempts')
 def submit(challenge_id: int, body: Submission, x_studio_actor: str | None = Header(default=None)):
     with connect() as conn, conn.cursor() as cur:
         user=actor(cur,x_studio_actor); require(user,'student')
-        if (body.answer is None) == (body.answers is None): raise HTTPException(422,'Supply exactly one of answer or answers')
-        submitted = {'answer': body.answer} if body.answer is not None else {'answers': body.answers}
+        if sum(value is not None for value in (body.answer, body.answers, body.strategy)) != 1:
+            raise HTTPException(422,'Supply exactly one of answer, answers or strategy')
+        if body.strategy is not None:
+            submitted = {'strategy': body.strategy.model_dump()}
+        elif body.answer is not None:
+            submitted = {'answer': body.answer}
+        else:
+            submitted = {'answers': body.answers}
         # Serialize retries, including when two requests arrive before either inserts.
         cur.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',(user['id']+':'+body.submission_id,))
         cur.execute('SELECT * FROM attempts WHERE student_id=%s AND submission_id=%s',(user['id'],body.submission_id)); existing=cur.fetchone()
@@ -186,13 +223,22 @@ def submit(challenge_id: int, body: Submission, x_studio_actor: str | None = Hea
         if row['current_publication_id'] != body.publication_id: raise HTTPException(409,'Publication is stale')
         cur.execute('SELECT content FROM publications WHERE id=%s',(body.publication_id,)); content=cur.fetchone()['content']
         public_cases=[c for c in content['cases'] if c['public']]
-        answers=[body.answer] if body.answer is not None else body.answers
-        if len(answers) != (1 if body.answer is not None else len(public_cases)):
-            raise HTTPException(422,'Provide one answer for each public case')
-        if any(len(a) > 100 for a in answers): raise HTTPException(422,'Answer too long')
-        score=round(100 * sum(a == c['expected'] for a,c in zip(answers,public_cases)) / len(answers))
-        rubric='first-public-case' if body.answer is not None else 'all-public-cases'
-        cur.execute("INSERT INTO attempts(student_id,submission_id,challenge_id,publication_id,answer,status,score,rubric,scored_cases,total_cases) VALUES (%s,%s,%s,%s,%s,'scored',%s,%s,%s,%s) RETURNING *",(user['id'],body.submission_id,challenge_id,body.publication_id,Jsonb(submitted),score,rubric,len(answers),len(public_cases)))
+        if body.strategy is not None:
+            cases=content['cases']
+            passed=sum(strategy_passes(case['input'], body.strategy) for case in cases)
+            scored_cases=total_cases=len(cases)
+            rubric='strategy-all-cases'
+        else:
+            answers=[body.answer] if body.answer is not None else body.answers
+            if len(answers) != (1 if body.answer is not None else len(public_cases)):
+                raise HTTPException(422,'Provide one answer for each public case')
+            if any(len(a) > 100 for a in answers): raise HTTPException(422,'Answer too long')
+            passed=sum(a == c['expected'] for a,c in zip(answers,public_cases))
+            scored_cases=len(answers)
+            total_cases=len(public_cases)
+            rubric='first-public-case' if body.answer is not None else 'all-public-cases'
+        score=round(100 * passed / scored_cases)
+        cur.execute("INSERT INTO attempts(student_id,submission_id,challenge_id,publication_id,answer,status,score,rubric,scored_cases,total_cases) VALUES (%s,%s,%s,%s,%s,'scored',%s,%s,%s,%s) RETURNING *",(user['id'],body.submission_id,challenge_id,body.publication_id,Jsonb(submitted),score,rubric,scored_cases,total_cases))
         return receipt(cur.fetchone())
 
 @app.get('/api/attempts')

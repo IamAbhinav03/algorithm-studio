@@ -85,3 +85,24 @@ def test_resources_and_rewards(client,monkeypatch,tmp_path):
     client.put('/api/me/rewards',headers=student,json={'visible':True,'display_name':'Learner'})
     assert client.get(ranking,headers=student).json()['items'][0]['display_name']=='Learner'
     assert len(client.get('/api/achievements',headers=student).json()['items'])==1
+
+
+def test_strategy_scores_hidden_cases_without_disclosing_them(client):
+    staff={'X-Studio-Actor':'professor'}; student={'X-Studio-Actor':'student'}
+    draft={'title':'Stable sorting','description':'Practice','template':'merge-sort','cases':[{'input':[2,1], 'expected':[1,2], 'public':True},{'input':[4,4], 'expected':[4,4], 'public':False}]}
+    cid=client.post('/api/staff/challenges',headers=staff,json=draft).json()['id']
+    publication=client.post(f'/api/staff/challenges/{cid}/publish',headers=staff,json={'revision':1}).json()['publication_id']
+    path=f'/api/challenges/{cid}/attempts'
+    def submit(identifier,order,tie):
+        return client.post(path,headers=student,json={'submission_id':identifier,'publication_id':publication,'strategy':{'order':order,'tie':tie}})
+    stable=submit('stable','ascending','left')
+    assert stable.status_code==200
+    assert stable.json()['score']==100 and stable.json()['scored_cases']==2
+    unstable=submit('unstable','ascending','right')
+    assert unstable.json()['score']==50 and unstable.json()['rubric']=='strategy-all-cases'
+    assert submit('descending','descending','left').json()['score']==50
+    assert submit('unstable','ascending','right').json()==unstable.json()
+    assert submit('unstable','ascending','left').status_code==409
+    assert '4, 4' not in client.get(f'/api/challenges/{cid}').text
+    assert '4, 4' not in unstable.text
+    assert client.post(path,headers=student,json={'submission_id':'invalid','publication_id':publication,'strategy':{'order':'code','tie':'left'}}).status_code==422
