@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, Play, Pause, RotateCcw, Square, SlidersHorizonta
 import { Prediction } from './Prediction'
 import { Diagram, RecursionMap } from './Diagram'
 import type { Frame } from './trace'
+import { PlaybackHistory, type TraceBatch } from './playback'
 
 const example = [4, 2, 7, 2]
 const exampleText = example.join(', ')
@@ -25,10 +26,21 @@ function parseValues(input: string) {
   return parts.map(Number)
 }
 
-type RunReply = { id: number; frames: Frame[] } | { id: number; error: string }
+type RunReply = { id: number } & ({ initial: Frame } | { batch: TraceBatch<Frame> } | { done: true } | { error: string })
+
+function isFrame(value: unknown): value is Frame {
+  if (!value || typeof value !== 'object') return false
+  const frame = value as Frame
+  return Object.hasOwn(phases, frame.kind) && typeof frame.path === 'string' &&
+    [frame.lo, frame.hi, frame.leftIndex, frame.rightIndex, frame.comparisons, frame.writes].every(Number.isInteger) &&
+    [frame.left, frame.right, frame.out, frame.active].every(Array.isArray) &&
+    (frame.moved === undefined || Number.isInteger(frame.moved)) &&
+    typeof frame.title === 'string' && typeof frame.detail === 'string'
+}
 
 export function Lesson() {
-  const [frames, setFrames] = useState<Frame[]>([])
+  const [size, setSize] = useState(0)
+  const history = useRef<PlaybackHistory<Frame> | null>(null)
   const [values, setValues] = useState(example)
   const [input, setInput] = useState(exampleText)
   const [error, setError] = useState('')
@@ -44,14 +56,15 @@ export function Lesson() {
   const run = useRef(0)
   const heading = useRef<HTMLHeadingElement>(null)
   const inputField = useRef<HTMLInputElement>(null)
-  const last = Math.max(0, frames.length - 1)
-  const frame = frames[cursor] ?? placeholder
-  const ready = frames.length > 0 && !loading
-  const mergeAt = frames.findIndex(step => step.kind === 'merge' && step.path === '')
-  const tieAt = frames.findIndex(step => step.kind === 'compare'
-    && step.left[step.leftIndex]?.value === step.right[step.rightIndex]?.value)
+  const frames = history.current
+  const last = Math.max(0, size - 1)
+  const frame = frames?.at(cursor) ?? placeholder
+  const ready = size > 0 && !loading
+  const mergeAt = frames?.findIndex(step => step.kind === 'merge' && step.path === '') ?? -1
+  const tieAt = frames?.findIndex(step => step.kind === 'compare'
+    && step.left[step.leftIndex]?.value === step.right[step.rightIndex]?.value) ?? -1
   const chapters = [
-    { label: 'Split', index: frames.findIndex(step => step.kind === 'split') },
+    { label: 'Split', index: frames?.findIndex(step => step.kind === 'split') ?? -1 },
     { label: 'Final merge', index: mergeAt },
     { label: 'Sorted', index: ready ? last : -1 },
   ]
@@ -60,7 +73,8 @@ export function Lesson() {
     worker.current?.terminate()
     const id = ++run.current
     setValues(next)
-    setFrames([])
+    history.current = null
+    setSize(0)
     setCursor(0)
     setStopped(false)
     setPlaying(false)
@@ -75,8 +89,26 @@ export function Lesson() {
     }
     instance.onmessage = ({ data }: MessageEvent<RunReply>) => {
       if (id !== run.current || data.id !== id) return
-      if ('error' in data) setWorkerError(data.error)
-      else setFrames(data.frames)
+      if ('initial' in data && !history.current && isFrame(data.initial)) {
+        history.current = new PlaybackHistory(id, data.initial, isFrame, {
+          checkpointEvery: 16, maxEvents: 4096, maxBytes: 4_194_304, optionalKeys: ['moved'],
+        })
+        setSize(1)
+        return
+      }
+      if ('batch' in data) {
+        const result = history.current?.append(data.batch)
+        if (result === 'accepted') {
+          setSize(history.current!.length)
+          return
+        }
+        if (result === 'stale') return
+        setWorkerError(result === 'limited' ? 'History limit reached. You can inspect the steps kept so far.' : 'The worker sent an incomplete trace.')
+      } else if ('error' in data) {
+        setWorkerError(data.error)
+      } else if (!('done' in data) || !history.current) {
+        setWorkerError('The worker sent an incomplete trace.')
+      }
       setLoading(false)
       close()
     }
@@ -216,7 +248,7 @@ export function Lesson() {
             </aside>
 
             <div className="stage" aria-busy={loading}>
-              <Diagram frame={frame} previous={frames[cursor - 1]} motion={!reduce && animateWrite && !stopped}/>
+              <Diagram frame={frame} previous={frames?.at(cursor - 1)} motion={!reduce && animateWrite && !stopped}/>
               <div className="stage-caption">
                 <span><span className="mini-square">#</span> Original position</span>
                 <span>Viewing positions {range}</span>
@@ -245,8 +277,8 @@ export function Lesson() {
               <button type="button" className="icon-control" aria-label="Next step" title="Next step (→)" disabled={!ready || cursor === last} onClick={() => seek(cursor + 1, true)}><ArrowRight size={19} /></button>
             </div>
             <div className="scrubber">
-              <span id="step-label">{ready ? cursor + 1 : '–'} / {ready ? frames.length : '–'}</span>
-              <input type="range" aria-label="Step" aria-valuetext={ready ? 'Step ' + (cursor + 1) + ' of ' + frames.length : 'Preparing run'}
+              <span id="step-label">{ready ? cursor + 1 : '–'} / {ready ? size : '–'}</span>
+              <input type="range" aria-label="Step" aria-valuetext={ready ? 'Step ' + (cursor + 1) + ' of ' + size : 'Preparing run'}
                 min={0} max={Math.max(1, last)} value={cursor} disabled={!ready}
                 onChange={event => seek(Number(event.target.value))} />
             </div>
