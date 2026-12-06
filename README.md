@@ -22,7 +22,7 @@ From this workspace:
     npm --prefix studio ci
     npm --prefix studio run dev
 
-Open http://127.0.0.1:4173/ and choose **Lessons** to see the catalogue. The demo button on `/sign-in` sets a tab-local indicator and opens merge sort. It creates no account and grants no permissions. The lessons run locally in the browser.
+Open http://127.0.0.1:4173/ and choose **Lessons** to see the catalogue. Lessons run in the browser and are available anonymously. The sign-in page uses the backend authentication options documented below.
 
 Use a dedicated feature branch for each major addition. Merge feature branches into `dev` for joint testing before promoting changes to `main`. See the [branch workflow](AGENTS.md#branch-workflow) for the integration checks.
 
@@ -58,3 +58,5 @@ With the local fixture API running, install Chromium once and run the browser su
     npm run test:e2e
 
 Browser checks create synthetic attempts and a challenge. Point the backend at a disposable database for a clean verification run. Run the API with a private STUDIO_RESOURCE_DIR to try PDF attachments. The optional local ranking and achievement views are enabled only when STUDIO_ENABLE_REWARDS=true.
+
+[Institutional sign-in and local account setup](api/README.md#institutional-sign-in)

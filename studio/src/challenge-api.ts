@@ -1,6 +1,8 @@
 export const fixtureActors = ['student', 'student-2', 'ta', 'professor', 'admin'] as const
 
-export type Actor = typeof fixtureActors[number]
+export type FixtureActor = typeof fixtureActors[number]
+export type Actor = FixtureActor | null
+export type AuthMethods = { google: boolean; test_login: boolean; fixtures: boolean }
 export type Case = { input: number[]; expected: number[]; public: boolean }
 export type Challenge = {
   id: string
@@ -35,10 +37,18 @@ export class RequestError extends Error {
   constructor(readonly status: number, message: string) { super(message) }
 }
 
+export function authHeaders(actor: Actor, method = 'GET') {
+  const headers = new Headers()
+  if (actor) headers.set('X-Studio-Actor', actor)
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) headers.set('X-Studio-Request', '1')
+  return headers
+}
+
 export async function request<T>(actor: Actor, path: string, method = 'GET', body?: unknown): Promise<T> {
-  const headers = new Headers({ 'X-Studio-Actor': actor })
+  const headers = authHeaders(actor, method)
   if (body !== undefined) headers.set('Content-Type', 'application/json')
   const response = await fetch('/api' + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) })
+  if (response.status === 204) return undefined as T
   const data = await response.json().catch(() => null)
   if (!response.ok || data === null) {
     const message = typeof data?.detail === 'string'
