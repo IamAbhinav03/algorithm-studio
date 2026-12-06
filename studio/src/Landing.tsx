@@ -6,7 +6,7 @@ import './landing.css'
 function StructuresIllustration() {
   return (
     <figure className="home-figure">
-      <svg viewBox="0 0 500 370" role="img" aria-label="Three examples from the planned library: moving a value in an array, filling a cell in a table, and ruling out a branch in a search tree.">
+      <svg viewBox="0 0 500 370" role="img" aria-label="Three examples from the lesson library: moving a value in an array, filling a cell in a table, and ruling out a branch in a search tree.">
         <path d="M30 128H470M30 241H470" className="home-figure-rule"/>
         <text x="34" y="63" className="home-svg-label">Array</text>
         <text x="34" y="88" className="home-svg-note">Follow a value</text>
@@ -68,7 +68,7 @@ export function Landing() {
         <div className="home-how-copy">
           <p><strong>Explore.</strong> Step through worked examples and rewind to see why a value moved, a table cell changed, or a branch was skipped.</p>
           <p><strong>Experiment.</strong> Change the input to see which decisions change with it.</p>
-          <p><strong>Practise.</strong> Practice challenges are planned so you can apply the same ideas to a new problem.</p>
+          <p><strong>Practise.</strong> <a href="/challenges">Try a challenge</a> and see whether your answer holds up on another input.</p>
         </div>
       </section>
 
