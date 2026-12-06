@@ -9,6 +9,7 @@ import { QuickSort } from './QuickSort'
 import { Activity } from './Activity'
 import { Knapsack } from './Knapsack'
 import { Fractional } from './Fractional'
+import { MatrixChain } from './MatrixChain'
 import './shell.css'
 
 const lessonPath = '/lessons/merge-sort'
@@ -24,6 +25,7 @@ const lessonRoutes = new Map([
   ['/lessons/quicksort', { title: 'Quicksort', Page: QuickSort }],
   ['/lessons/activity-selection', { title: 'Activity selection', Page: Activity }],
   ['/lessons/fractional-knapsack', { title: 'Fractional knapsack', Page: Fractional }],
+  ['/lessons/matrix-chain', { title: 'Matrix-chain ordering', Page: MatrixChain }],
   ['/lessons/knapsack-dp', { title: '0/1 knapsack', Page: Knapsack }],
 ])
 
