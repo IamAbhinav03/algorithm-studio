@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { StepControls } from './StepControls'
 import { VisualizerTools } from './VisualizerTools'
@@ -79,6 +79,17 @@ export function SearchWorkbench({ title, ready, complete, best, stop, metrics, m
 }) {
   const tree = useMemo(() => mode === 'detailed' ? makeTree(entries) : [], [entries, mode])
   const selected = entries[cursor]
+  const log = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const container = log.current
+    const row = container?.querySelector('[aria-current="step"]')
+    if (!container || !row) return
+    const visible = container.getBoundingClientRect()
+    const bounds = row.getBoundingClientRect()
+    if (bounds.top < visible.top) container.scrollTop += bounds.top - visible.top
+    if (bounds.bottom > visible.bottom) container.scrollTop += bounds.bottom - visible.bottom
+  }, [entries, cursor])
   return (
     <section id="lesson-visualizer" className="study-workbench search-workbench" aria-label={title}>
       <VisualizerTools />
@@ -95,7 +106,7 @@ export function SearchWorkbench({ title, ready, complete, best, stop, metrics, m
           <section className="search-panel" aria-labelledby="search-log-title">
             <header><h3 id="search-log-title">{mode === 'detailed' ? 'Search tree' : 'Retained decisions'}</h3>
               <p>{mode === 'detailed' ? 'Expand a branch or select a decision to inspect it.' : 'This view keeps a sample of decisions and totals from the full run.'}</p></header>
-            <div className="search-log">
+            <div className="search-log" ref={log}>
               {entries.length === 0 ? <p>No decisions were recorded.</p> : mode === 'detailed' ?
                 <DecisionTree nodes={tree} entries={entries} cursor={cursor} seek={seek} /> :
                 <ol className="search-tree flat">{entries.map((entry, index) => (

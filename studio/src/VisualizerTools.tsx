@@ -5,12 +5,16 @@ import './visualizer-tools.css'
 export function VisualizerTools() {
   const button = useRef<HTMLButtonElement>(null)
   const restore = useRef<(() => void) | null>(null)
+  const native = useRef(false)
   const [expanded, setExpanded] = useState(false)
 
   useEffect(() => {
     function syncFullscreen() {
       const target = button.current?.closest('#lesson-visualizer')
-      setExpanded(document.fullscreenElement === target && !!target)
+      const fullscreen = document.fullscreenElement === target && !!target
+      if (native.current && !fullscreen) button.current?.focus({ preventScroll: true })
+      native.current = fullscreen
+      setExpanded(fullscreen || !!restore.current)
     }
     document.addEventListener('fullscreenchange', syncFullscreen)
     return () => {
