@@ -1,0 +1,19 @@
+.home-hero {
+  position: relative;
+  isolation: isolate;
+}
+.home-hero-slats {
+  position: absolute;
+  inset: 0 -24px;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: .32;
+  mask-image: radial-gradient(ellipse at 58% 52%, black 16%, rgb(0 0 0 / 75%) 47%, transparent 77%);
+}
+@media (max-width: 740px) {
+  .home-hero-slats { inset-inline: -10px; opacity: .22; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-hero-slats { display: none; }
+}

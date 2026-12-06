@@ -95,3 +95,11 @@
   .sign-in-lead { font-size: 17px; }
   .sign-in-panel { padding: 22px; }
 }
+
+.sign-in-panel .sign-in-demo-button { text-decoration: none; }
+.sign-in-test-form { display: grid; gap: 10px; margin-top: 24px; border-top: 1px solid var(--rule); padding-top: 16px; }
+.sign-in-test-form h3 { margin: 0; font: 600 23px var(--display); }
+.sign-in-test-form label { display: grid; gap: 4px; font-weight: 650; }
+.sign-in-test-form input { width: 100%; min-height: var(--control-height); border: 1px solid var(--rule); border-radius: var(--control-radius); padding: 8px 10px; color: var(--ink); }
+.sign-in-panel .sign-in-error, .site-nav .sign-in-error { color: var(--error); }
+.session-name { max-width: 16ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

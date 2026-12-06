@@ -2,7 +2,6 @@
 .home-hero { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.95fr); gap:clamp(40px,6vw,88px); align-items:center; padding:clamp(60px,8vw,115px) 0 92px; }
 .home-kicker { color:var(--action-deep); font-weight:700; font-size:16px; margin:0 0 14px; }
 .home-hero h1 { font-family:var(--display); font-size:clamp(64px,7.5vw,105px); line-height:.96; letter-spacing:-.065em; font-weight:590; margin:0 0 24px; }
-.home-hero h1 em { color:var(--action); font-weight:500; }
 .home-lede { color:var(--muted); font-size:19px; line-height:1.55; max-width:38ch; margin:0 0 28px; }
 .home-primary { display:inline-flex; align-items:center; gap:24px; min-height:50px; border-radius:var(--control-radius); padding:10px 16px; background:var(--action); color:white; text-decoration:none; font-weight:700; }
 .home-primary:hover { background:var(--action-deep); }
@@ -49,3 +48,9 @@
   .home-planned div { grid-template-columns: 1fr; gap: 4px; }
 }
 \n.home-catalogue-link { margin-top: 12px; }\n
+.home-lesson-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--ink); }
+.home-lesson-list .home-lesson { grid-template-columns: minmax(0, 1fr) auto; border-top: 0; padding-block: 20px; }
+.home-lesson-list .home-lesson-open { grid-column: auto; }
+@media(max-width:525px) {
+  .home-lesson-list .home-lesson { grid-template-columns: 1fr; gap: 10px; }
+}

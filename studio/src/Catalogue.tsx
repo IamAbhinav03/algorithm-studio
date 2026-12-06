@@ -1,48 +1,40 @@
-import { useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, Search } from 'lucide-react'
 import { lessons, paradigms, type CatalogueLesson, type Paradigm } from './lesson-catalogue'
+import { LessonArtwork } from './LessonArtwork'
 import './catalogue.css'
 
-function followPointer(event: PointerEvent<HTMLElement>) {
-  if (event.pointerType !== 'mouse' ||
-      !matchMedia('(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)').matches) return
-  const artwork = event.currentTarget
-  const bounds = artwork.getBoundingClientRect()
-  artwork.style.setProperty('--drift-x', ((event.clientX - bounds.left) / bounds.width - 0.5) * 18 + 'px')
-  artwork.style.setProperty('--drift-y', ((event.clientY - bounds.top) / bounds.height - 0.5) * 14 + 'px')
-}
-
-function MergeArtwork() {
-  return (
-    <div className="catalogue-art" aria-hidden="true" onPointerMove={followPointer}
-      onPointerLeave={event => {
-        event.currentTarget.style.removeProperty('--drift-x')
-        event.currentTarget.style.removeProperty('--drift-y')
-      }}>
-      <svg viewBox="0 0 230 150">
-        <path className="catalogue-art-path" d="M64 60v9c0 16 51 17 51 30M166 60v9c0 16-51 17-51 30"/>
-        <path className="catalogue-art-path" d="m110 94 5 6 5-6"/>
-        <g className="catalogue-art-tiles">
-          <g transform="translate(64 43)"><rect width="37" height="35" x="-18.5" y="-17.5" rx="4"/><text y="6">2</text></g>
-          <g transform="translate(166 43)" className="catalogue-art-right"><rect width="37" height="35" x="-18.5" y="-17.5" rx="4"/><text y="6">2</text></g>
-          <g transform="translate(115 118)" className="catalogue-art-output"><rect width="37" height="35" x="-18.5" y="-17.5" rx="4"/><text y="6">?</text></g>
-        </g>
-      </svg>
-    </div>
-  )
-}
-
 function FeaturedLesson({ lesson }: { lesson: CatalogueLesson }) {
+  const rowRef = useRef<HTMLLIElement>(null)
+
+  useEffect(() => {
+    const row = rowRef.current
+    if (!row || !('IntersectionObserver' in window) ||
+        !matchMedia('(prefers-reduced-motion: no-preference)').matches) return
+
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return
+      row.classList.add('catalogue-preview-ready')
+      if (!row.matches(':focus-within')) row.classList.add('catalogue-entered')
+      observer.disconnect()
+    }, { threshold: 0.12 })
+
+    observer.observe(row)
+    return () => observer.disconnect()
+  }, [])
+
   return (
-    <article className="catalogue-feature">
-      <MergeArtwork />
-      <div className="catalogue-feature-copy">
-        <p className="catalogue-meta">{lesson.paradigm} <span aria-hidden="true">·</span> {lesson.structure}</p>
-        <h3>{lesson.title}</h3>
-        <p>{lesson.description}</p>
-        <a className="catalogue-open" href={lesson.href}>Open lesson <ArrowRight size={17} aria-hidden="true"/></a>
-      </div>
-    </article>
+    <li ref={rowRef}>
+      <article className="catalogue-feature">
+        <LessonArtwork lesson={lesson} />
+        <div className="catalogue-feature-copy">
+          <p className="catalogue-meta">{lesson.paradigm} <span aria-hidden="true">·</span> {lesson.structure}</p>
+          <h3>{lesson.title}</h3>
+          <p>{lesson.description}</p>
+          <a className="catalogue-open" href={lesson.href} aria-label={'Open lesson: ' + lesson.title + (lesson.title === '0/1 knapsack' ? ' · ' + lesson.paradigm : '')}>Open lesson <ArrowRight size={17} aria-hidden="true"/></a>
+        </div>
+      </article>
+    </li>
   )
 }
 
@@ -65,6 +57,7 @@ export function Catalogue() {
       <div className="catalogue-heading">
         <h1>Lessons</h1>
         <p>Find a worked example by topic, approach, or data structure.</p>
+        <a className="text-action" href="/compare">Compare strategies <ArrowRight size={16} aria-hidden="true" /></a>
       </div>
 
       <div className="catalogue-controls">
@@ -89,7 +82,9 @@ export function Catalogue() {
       {results.length === 0 && <div className="catalogue-empty"><h2>No matching lessons.</h2><button className="text-action" type="button" onClick={clear}>Clear filters</button></div>}
       {available.length > 0 && <section aria-labelledby="available-lessons">
         <h2 id="available-lessons">Available now</h2>
-        {available.map(lesson => <FeaturedLesson key={lesson.title} lesson={lesson}/>)}
+        <ul className="catalogue-available" role="list">
+          {available.map(lesson => <FeaturedLesson key={lesson.href} lesson={lesson}/>)}
+        </ul>
       </section>}
       {planned.length > 0 && <section className="catalogue-planned" aria-labelledby="planned-lessons">
         <h2 id="planned-lessons">Planned lessons</h2>

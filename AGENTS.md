@@ -29,3 +29,13 @@ This is the development workspace for Ashoka’s data structures and algorithms 
 - Maintain one useful interaction at a time. Prefer a worked input over a generic feature illustration. Every WebGL or motion-dependent teaching view needs equivalent controls and information in the static view.
 
 Keep the handoff current as decisions are made. Record a confirmed change once in the relevant note, with its reason. Keep proposed and verified behaviour distinct when describing progress.
+
+## Branch workflow
+
+Give each major addition, including each new problem, its own feature branch. Add its route and catalogue entry on that branch so the lesson can be opened from Home and Lessons during review. The home page reads the same lesson data as the catalogue.
+
+Merge feature branches into `dev` to test them together. Run the production build and check the combined navigation, catalogue filters and lesson playback before promoting changes to `main`.
+
+## Independent verification
+
+Write tests with each feature and name the behavior they cover. When another agent implements a feature, assign acceptance testing to a different agent. Review the actual commit in a separate worktree or against an explicitly identified integration build. Record commands, outcomes and checks still open in the relevant review notes. Use synthetic fixtures and disposable storage for any check that writes data.

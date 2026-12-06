@@ -18,3 +18,11 @@
 }
 .site-nav > a[aria-current="page"]:not(.shell-account) { text-decoration: underline; text-underline-offset: 4px; }
 @media (max-width: 650px) { .site-nav .shell-jump { display: none; } }
+.site-footer { background: var(--action-deep); color: var(--paper); }
+.site-footer a:focus-visible { outline-color: var(--output); }
+.footer-line { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px 32px; padding-block: clamp(30px, 4vw, 46px); }
+.footer-line .brand { width: fit-content; text-decoration: none; }
+.footer-line p { margin: 6px 0 0; color: var(--left); font-size: 14px; }
+.footer-line nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+.footer-line nav a { display: inline-flex; align-items: center; min-height: var(--control-height); text-underline-offset: 4px; font-weight: 650; }
+.footer-line a:hover { color: var(--output); }

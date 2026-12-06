@@ -1,10 +1,12 @@
 import { ArrowRight, ArrowDownRight } from 'lucide-react'
+import { HeroSlats } from './HomeEffects'
+import { lessons } from './lesson-catalogue'
 import './landing.css'
 
 function StructuresIllustration() {
   return (
     <figure className="home-figure">
-      <svg viewBox="0 0 500 370" role="img" aria-label="Three examples from the planned library: moving a value in an array, filling a cell in a table, and ruling out a branch in a search tree.">
+      <svg viewBox="0 0 500 370" role="img" aria-label="Three examples from the lesson library: moving a value in an array, filling a cell in a table, and ruling out a branch in a search tree.">
         <path d="M30 128H470M30 241H470" className="home-figure-rule"/>
         <text x="34" y="63" className="home-svg-label">Array</text>
         <text x="34" y="88" className="home-svg-note">Follow a value</text>
@@ -49,8 +51,9 @@ export function Landing() {
   return (
     <div className="home">
       <section className="home-hero" aria-labelledby="home-heading">
+        <HeroSlats />
         <div className="home-hero-copy">
-          <h1 id="home-heading">Data structures<br />&amp; <em>algorithms.</em></h1>
+          <h1 id="home-heading">Data structures<br />&amp; algorithms.</h1>
           <p className="home-lede">Follow an algorithm one decision at a time. Change the input, see what happens to the data, and put what you learn into practice.</p>
           <div className="home-actions">
             <a className="home-primary" href="/lessons">Browse lessons <ArrowRight size={18} aria-hidden="true" /></a>
@@ -65,17 +68,26 @@ export function Landing() {
         <div className="home-how-copy">
           <p><strong>Explore.</strong> Step through worked examples and rewind to see why a value moved, a table cell changed, or a branch was skipped.</p>
           <p><strong>Experiment.</strong> Change the input to see which decisions change with it.</p>
-          <p><strong>Practise.</strong> Practice challenges are planned so you can apply the same ideas to a new problem.</p>
+          <p><strong>Practise.</strong> <a href="/challenges">Try a challenge</a> and see whether your answer holds up on another input.</p>
         </div>
       </section>
 
       <section className="home-library" id="lessons" aria-labelledby="library-heading">
         <div className="home-library-heading"><h2 id="library-heading">Lessons</h2></div>
-        <a className="home-lesson" href="/lessons/merge-sort">
-          <div className="home-lesson-mark" aria-hidden="true"><span>4</span><span>2</span><span>7</span><span>2</span></div>
-          <div className="home-lesson-copy"><span>Divide and conquer</span><h3>Merge sort</h3><p>Split a list and see how its pieces come back together.</p></div>
-          <span className="home-lesson-open">Open lesson <ArrowRight size={19} aria-hidden="true" /></span>
-        </a>
+        <ul className="home-lesson-list">
+          {lessons.filter(lesson => lesson.href).map(lesson => (
+            <li key={lesson.href}>
+              <a className="home-lesson" href={lesson.href}>
+                <div className="home-lesson-copy">
+                  <span>{lesson.paradigm} · {lesson.structure}</span>
+                  <h3>{lesson.title}</h3>
+                  <p>{lesson.description}</p>
+                </div>
+                <span className="home-lesson-open">Open lesson <ArrowRight size={19} aria-hidden="true" /></span>
+              </a>
+            </li>
+          ))}
+        </ul>
         <a className="home-text-link home-catalogue-link" href="/lessons">View the full catalogue <ArrowRight size={16} aria-hidden="true" /></a>
       </section>
     </div>

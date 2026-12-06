@@ -1,0 +1,17 @@
+.visualizer-toolbar { display: flex; justify-content: flex-end; padding: 4px 0 10px; }
+.visualizer-toolbar button { display: inline-flex; align-items: center; gap: 8px; min-height: var(--control-height); padding: 6px 12px; border: 1px solid var(--rule); border-radius: var(--control-radius); background: #fffdf8; color: var(--action-deep); font-size: 14px; font-weight: 700; }
+.visualizer-toolbar button:hover { background: var(--board); border-color: var(--action); }
+.workbench > .visualizer-toolbar { padding: 8px 16px 0; }
+body.visualizer-overlay-open { overflow: hidden; }
+#lesson-visualizer:is(:fullscreen, .visualizer-overlay) {
+  width: 100%; height: 100%; max-width: none; margin: 0; padding: 0 clamp(12px, 4vw, 52px) 24px;
+  border: 0; border-radius: 0; overflow: auto; overscroll-behavior: contain; color: var(--ink); background: var(--paper);
+}
+#lesson-visualizer.visualizer-overlay { position: fixed; inset: 0; z-index: 50; }
+#lesson-visualizer:is(:fullscreen, .visualizer-overlay) .visualizer-toolbar {
+  position: sticky; top: 0; z-index: 4; padding-block: 8px; background: var(--paper); border-bottom: 1px solid var(--rule);
+}
+#lesson-visualizer:is(:fullscreen, .visualizer-overlay) > :not(.visualizer-toolbar) { width: 100%; max-width: 1300px; margin-inline: auto; }
+#lesson-visualizer:is(:fullscreen, .visualizer-overlay) .workbench-table-scroll,
+#lesson-visualizer:is(:fullscreen, .visualizer-overlay) .search-log { max-height: min(60vh, 650px); }
+.activity-board > .visualizer-toolbar { padding: 8px 16px; border-bottom: 1px solid var(--rule); }

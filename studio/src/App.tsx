@@ -1,37 +1,67 @@
 import { useEffect, useState } from 'react'
 import { ArrowDownRight } from 'lucide-react'
 import { Catalogue } from './Catalogue'
+import { ChallengeWorkspace } from './ChallengeWorkspace'
+import { Comparison } from './Comparison'
 import { Landing } from './Landing'
 import { Lesson } from './Lesson'
+import { LessonContents, LessonGuide } from './LessonGuide'
 import { SignIn } from './SignIn'
+import { QuickSort } from './QuickSort'
+import { Activity } from './Activity'
+import { Knapsack } from './Knapsack'
+import { Fractional } from './Fractional'
+import { MatrixChain } from './MatrixChain'
+import { KnapsackBnb } from './KnapsackBnb'
+import { TravellingSalesperson } from './TravellingSalesperson'
+import { request, type Profile } from './challenge-api'
 import './shell.css'
 
 const lessonPath = '/lessons/merge-sort'
-const demoKey = 'algorithm-studio.demo-student'
 const titles: Record<string, string> = {
   '/': 'Algorithm Studio',
-  [lessonPath]: 'Merge sort · Algorithm Studio',
   '/lessons': 'Lessons · Algorithm Studio',
+  '/compare': 'Compare strategies · Algorithm Studio',
   '/sign-in': 'Sign in · Algorithm Studio',
 }
 
+const lessonRoutes = new Map([
+  ['/lessons/merge-sort', { title: 'Merge sort', Page: Lesson }],
+  ['/lessons/quicksort', { title: 'Quicksort', Page: QuickSort }],
+  ['/lessons/activity-selection', { title: 'Activity selection', Page: Activity }],
+  ['/lessons/fractional-knapsack', { title: 'Fractional knapsack', Page: Fractional }],
+  ['/lessons/matrix-chain', { title: 'Matrix-chain ordering', Page: MatrixChain }],
+  ['/lessons/travelling-salesperson', { title: 'Travelling salesperson', Page: TravellingSalesperson }],
+  ['/lessons/knapsack-bnb', { title: '0/1 knapsack · branch and bound', Page: KnapsackBnb }],
+  ['/lessons/knapsack-dp', { title: '0/1 knapsack', Page: Knapsack }],
+])
+
 export function App() {
   const path = window.location.pathname.replace(/\/+$/, '') || '/'
-  const [demo, setDemo] = useState(() => sessionStorage.getItem(demoKey) === 'active')
-  const isLesson = path === lessonPath
+  const [profile, setProfile] = useState<Profile>()
+  const [signOutError, setSignOutError] = useState(false)
+  const lesson = lessonRoutes.get(path)
+  const LessonPage = lesson?.Page
+  const practicePage = /^\/challenges(?:\/[^/]+)?$/.test(path) || /^\/practice\/history(?:\/[^/]+)?$/.test(path) || ['/practice/teaching', '/practice/access'].includes(path)
 
   useEffect(() => {
-    document.title = titles[path] ?? 'Page not found · Algorithm Studio'
-  }, [path])
+    document.title = lesson ? lesson.title + ' · Algorithm Studio' : titles[path] ?? (practicePage ? 'Practice · Algorithm Studio' : 'Page not found · Algorithm Studio')
+  }, [lesson, path, practicePage])
 
-  function enterDemo() {
-    sessionStorage.setItem(demoKey, 'active')
-    window.location.assign(lessonPath)
-  }
+  useEffect(() => {
+    let active = true
+    request<Profile>(null, '/me').then(user => { if (active) setProfile(user) }, () => {})
+    return () => { active = false }
+  }, [])
 
-  function leaveDemo() {
-    sessionStorage.removeItem(demoKey)
-    setDemo(false)
+  async function signOut() {
+    setSignOutError(false)
+    try {
+      await request(null, '/auth/logout', 'POST')
+      window.location.assign('/sign-in')
+    } catch {
+      setSignOutError(true)
+    }
   }
 
   return (
@@ -44,22 +74,23 @@ export function App() {
           </a>
           <nav aria-label="Main navigation" className="site-nav">
             <a href="/lessons" aria-current={path === '/lessons' ? 'page' : undefined}>Lessons</a>
-            {isLesson && <a className="shell-jump" href="#run-heading">Jump to full run <ArrowDownRight size={14} aria-hidden="true" /></a>}
-            {demo ? (
+            {(path === lessonPath || path === '/lessons/activity-selection') && <a className="shell-jump" href="#run-heading">Jump to full run <ArrowDownRight size={14} aria-hidden="true" /></a>}
+            {profile ? (
               <div className="demo-session">
-                <span>Demo student</span>
-                <button type="button" className="shell-account" onClick={leaveDemo}>Exit demo</button>
+                <span className="session-name">{profile.name}</span>
+                <button type="button" className="shell-account" onClick={() => void signOut()}>Sign out</button>
               </div>
             ) : (
               <a className="shell-account" href="/sign-in" aria-current={path === '/sign-in' ? 'page' : undefined}>Sign in</a>
             )}
           </nav>
         </div>
+        {signOutError && <p role="alert" className="shell sign-in-error">Could not sign out. Try again.</p>}
       </header>
 
       <main id="main-content" tabIndex={-1}>
-        {path === '/' ? <Landing /> : path === '/lessons' ? <Catalogue /> : isLesson ? <Lesson /> : path === '/sign-in' ? (
-          <SignIn onDemo={enterDemo} />
+        {path === '/' ? <Landing /> : path === '/lessons' ? <Catalogue /> : path === '/compare' ? <Comparison /> : LessonPage && lesson ? <><LessonContents title={lesson.title} /><LessonPage /><LessonGuide path={path} /></> : practicePage ? <ChallengeWorkspace path={path} /> : path === '/sign-in' ? (
+          <SignIn />
         ) : (
           <section className="shell missing-page">
             <h1>Page not found.</h1>
@@ -67,6 +98,19 @@ export function App() {
           </section>
         )}
       </main>
+      <footer className="site-footer">
+        <div className="shell footer-line">
+          <div>
+            <a className="brand" href="/"><img src="/mark.svg" alt="" width="28" height="28" /> Algorithm Studio</a>
+            <p>Ashoka University · Team Em_Dash</p>
+          </div>
+          <nav aria-label="Footer navigation">
+            <a href="/lessons">Lessons</a>
+            <a href="/challenges">Challenges</a>
+            <a href="/#how">How it works</a>
+          </nav>
+        </div>
+      </footer>
     </>
   )
 }
