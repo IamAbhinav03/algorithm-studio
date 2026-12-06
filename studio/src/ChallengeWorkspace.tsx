@@ -278,7 +278,7 @@ function DraftEditor({ actor, draft, onChange }: { actor: Actor; draft?: Draft; 
     setFeedback('')
     setBusy(true)
     try {
-      const result = await request<{ version: number }>(actor, '/staff/challenges/' + draft.id + '/publish', 'POST', { revision: draft.revision })
+      const result = await request<{ version: number; publication_id: number }>(actor, '/staff/challenges/' + draft.id + '/publish', 'POST', { revision: draft.revision })
       setPublicationId(result.publication_id)
       const updated = await request<Draft>(actor, '/staff/challenges/' + draft.id)
       onChange(updated)

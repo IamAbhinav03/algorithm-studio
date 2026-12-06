@@ -1,4 +1,4 @@
-import type { ComparisonInput, ComparisonResult, Strategy } from './comparison'
+import type { ComparisonInput, ComparisonResult, Strategy } from './comparison-input'
 import { calculate } from './knapsack-trace'
 import { solveKnapsack } from './knapsack-bnb'
 import { quickTrace } from './quickTrace'

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { comparisonInput, strategyPairs, type ComparisonResult, type Pair } from './comparison'
+import { comparisonInput, strategyPairs, type ComparisonResult, type Pair } from './comparison-input'
 import './comparison.css'
 
 type Pane = { status: 'idle' | 'pending' | 'cancelled' } | { status: 'error'; message: string } | { status: 'result'; result: ComparisonResult }

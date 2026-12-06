@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { comparisonInput } from './comparison'
+import { comparisonInput } from './comparison-input'
 
 it('preserves duplicate values in one validated sorting input', () => {
   expect(comparisonInput('sort', '4, 2, 7, 2')).toEqual({ values: [4, 2, 7, 2] })
