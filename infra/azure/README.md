@@ -2,6 +2,8 @@
 
 This plan targets **Central India** in the selected Azure subscription ending in **e007227**. The subscription-scoped template creates resources only when the complete subscription ID matches the one in [main.bicep](main.bicep). The resource group is **rg-algorithm-studio**. The initial footprint is one Linux B1 App Service, one PostgreSQL Flexible Server B1ms, one hot locally redundant Blob account, and one standard Key Vault.
 
+The live App Service is in Central India and the live PostgreSQL server is in South Central India. See the [application architecture](../../docs/architecture.md) and [production sign-in instructions](../../docs/google-workspace.md). The checkout that holds the local operator handbook has instance-specific notes in `docs/deployment.local.md`.
+
 ## Public website, private data
 
 The React frontend and FastAPI share one public HTTPS host. The app has a system-assigned managed identity. It can read the runtime database secret and access the one private PDF container. PostgreSQL uses a database-specific runtime login whose connection URL is stored in Key Vault after bootstrap. Azure management access alone does not provide a network route to PostgreSQL or data-plane permissions.

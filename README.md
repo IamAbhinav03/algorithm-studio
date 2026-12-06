@@ -1,62 +1,56 @@
 # Algorithm Studio
 
-Development workspace for **Ashoka’s Algorithm Visualization and Challenge Platform**, Team Em_Dash. The app and browser-based lessons are in [studio/](studio/).
+Team Em_Dash's interactive platform for learning data structures and algorithms at Ashoka. Eight lessons cover divide and conquer, greedy algorithms, dynamic programming, and branch and bound. Learners can change inputs, step through a run and compare supported strategies. The practice workspace lets teaching staff publish challenges and review student attempts.
 
-| Start here | What it answers |
+[Open the live site](https://astudio-web-zfiljxxwfxtk4.azurewebsites.net/lessons)
+
+| Start here | Contents |
 | --- | --- |
-| [AGENTS.md](AGENTS.md) | What should an agent read and preserve? |
-| [Product brief](docs/product.md) | What can students, teaching staff and admins do? |
-| [Architecture](docs/architecture.md) | What belongs in the browser, server and Azure? |
-| [Build order](docs/build-order.md) | Which feature should the first development task cover? |
-| [UI direction](docs/design/direction.md) | How should the lesson, workspace and forms feel? |
-| [Motion plan](docs/design/motion.md) | Where do 3D, parallax and React Bits fit? |
-| [Reference review](docs/design/research.md) | Which sites, tools and writing skills informed those choices? |
-| [Course material](reference/README.md) | Where are the assignments, wireframes and editable UML? |
+| [Architecture](docs/architecture.md) | Components, data flows, permissions, playback and verification |
+| [Google Workspace sign-in](docs/google-workspace.md) | OAuth setup for the live site and private Key Vault storage |
+| [Azure infrastructure](infra/azure/README.md) | Bicep, network design, estimated costs and release procedure |
+| [Local operations guide](docs/deployment.local.md) | Git-ignored, operator-specific deployment walkthrough. Available in the checkout where it was written. |
+| [API development](api/README.md) | Local authentication, practice, testing and PDF setup |
+| [Product brief](docs/product.md) and [course references](reference/README.md) | Course scope, assignments, wireframes and UML |
+| [AGENTS.md](AGENTS.md) and [design system](docs/design/design-system.md) | Contribution workflow and UI conventions |
 
-Open this directory as the workspace. Agents that support repository skills can discover the five skill folders under .agents/skills. Other agents can follow the direct links in AGENTS.md and read the applicable SKILL.md files.
+## Run the lessons locally
 
-## Run the app
+Use Node.js 22.12 or newer. From the repository root:
 
-From this workspace:
+```sh
+npm --prefix studio ci
+npm --prefix studio run dev
+```
 
-    npm --prefix studio ci
-    npm --prefix studio run dev
+Open [localhost:4173](http://127.0.0.1:4173/) and choose **Lessons**. Lesson visualizers run in the browser. Use the local API for saved practice, staff tools and fixture sign-in.
 
-Open http://127.0.0.1:4173/ and choose **Lessons** to see the catalogue. Lessons run in the browser and are available anonymously. The sign-in page uses the backend authentication options documented below.
+## Run the local API
 
-Use a dedicated feature branch for each major addition. Merge feature branches into `dev` for joint testing before promoting changes to `main`. See the [branch workflow](AGENTS.md#branch-workflow) for the integration checks.
+Create a local PostgreSQL development database and a separate disposable test database. Use Python 3.12 to match production. Set a connection URL that matches your local PostgreSQL configuration.
 
-## Local practice backend
+```sh
+python3 -m venv api/.venv
+api/.venv/bin/python -m pip install -r api/requirements.txt
+export STUDIO_DATABASE_URL='postgresql://127.0.0.1/studio_dev'
+export STUDIO_ENABLE_FIXTURES=true
+export STUDIO_SEED_SAMPLE=1
+./infra/run-local-api.sh
+```
 
-Use Node.js 22.12+ for the frontend tests and provision two PostgreSQL databases, one for development and one for tests. Install the API requirements in its virtual environment.
+Run Vite in a separate terminal. It sends `/api` calls to port 8000. The API runner applies migrations, then adds synthetic data if seeding is enabled. Point all fixture and browser tests at disposable local data.
 
-    cd api
-    python3 -m venv .venv
-    .venv/bin/python -m pip install -r requirements.txt
-    cd ..
-    export STUDIO_DATABASE_URL=postgresql://127.0.0.1/studio_dev
-    export STUDIO_ENABLE_FIXTURES=true
-    export STUDIO_SEED_SAMPLE=1
-    ./infra/run-local-api.sh
+## Verify changes
 
-The script applies migrations before starting FastAPI on port 8000. Stop with Ctrl-C. To start clean, use a new empty development database. Keep the development database separate from the disposable test database. Fixture identities are for local testing. The Challenges page has a fixture actor selector.
+```sh
+npm --prefix studio test
+npm --prefix studio run build
+(cd api && STUDIO_TEST_DATABASE_URL='postgresql://127.0.0.1/studio_test' .venv/bin/python -m pytest -q)
+(cd studio && npx playwright install chromium && npm run test:e2e)
+```
 
-Start Vite in another terminal. Its development proxy forwards /api to FastAPI. Verify the frontend and backend with:
+The browser suite starts a Vite server and expects the local fixture API to be running. GitHub Actions runs frontend, API and browser checks. Merge major additions through a feature branch into `dev`, verify the combined build, then promote it to `main`. See the [branch workflow](AGENTS.md#branch-workflow).
 
-    npm --prefix studio ci
-    npm --prefix studio test
-    npm --prefix studio run build
-    cd api
-    STUDIO_TEST_DATABASE_URL=postgresql://127.0.0.1/studio_test .venv/bin/python -m pytest -q
+## Production
 
-[Implementation and verification plan](docs/remaining-features-plan.md)
-
-With the local fixture API running, install Chromium once and run the browser suite:
-
-    cd studio
-    npx playwright install chromium
-    npm run test:e2e
-
-Browser checks create synthetic attempts and a challenge. Point the backend at a disposable database for a clean verification run. Run the API with a private STUDIO_RESOURCE_DIR to try PDF attachments. The optional local ranking and achievement views are enabled only when STUDIO_ENABLE_REWARDS=true.
-
-[Institutional sign-in and local account setup](api/README.md#institutional-sign-in)
+Azure App Service serves the React build and API at one HTTPS address. PostgreSQL, PDF storage and Key Vault are private. `/_release` identifies the deployed commit, `/health` checks the process, and `/api/challenges` checks the public catalogue and its database connection. See the [Azure release instructions](infra/azure/README.md) for packaging and smoke checks.

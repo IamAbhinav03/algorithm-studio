@@ -25,6 +25,8 @@ A submission may instead provide `strategy: {"order":"ascending", "tie":"left"}`
 
 ## Institutional sign-in
 
+For the hosted app, follow the [production Google Workspace and Key Vault guide](../docs/google-workspace.md).
+
 Configure a Google OAuth web client for the approved Workspace. Register the exact callback for each browser origin. For the local preview it is **http://127.0.0.1:4177/api/auth/google/callback**. Set the following in the backend process or the host's secret store:
 
 | Setting | Purpose |
