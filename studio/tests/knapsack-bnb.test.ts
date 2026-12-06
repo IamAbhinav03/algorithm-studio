@@ -1,6 +1,6 @@
 import {describe,it,expect} from 'vitest'
-import {solveKnapsack} from '../knapsack-bnb'
-import type {Item} from '../knapsack-trace'
+import {solveKnapsack} from '../src/knapsack-bnb'
+import type {Item} from '../src/knapsack-trace'
 function oracle(items:Item[],capacity:number){let best=0;for(let mask=0;mask<1<<items.length;mask++){let weight=0,value=0;items.forEach((x,i)=>{if(mask>>i&1){weight+=x.weight;value+=x.value}});if(weight<=capacity)best=Math.max(best,value)}return best}
 describe('best-first knapsack',()=>{it('finds the known packing',()=>{const r=solveKnapsack([{name:'A',weight:2,value:3},{name:'B',weight:3,value:4},{name:'C',weight:4,value:5}],5);expect(r.bestValue).toBe(7);expect(r.selected).toEqual([0,1]);expect(r.complete).toBe(true)})
  it('matches subset enumeration',()=>{for(let seed=0;seed<100;seed++){const items=Array.from({length:6},(_,i)=>({name:String(i),weight:1+(seed+i*7)%8,value:(seed*3+i*5)%15}));for(let c=0;c<=12;c++)expect(solveKnapsack(items,c).bestValue).toBe(oracle(items,c))}})
