@@ -50,3 +50,11 @@ Start Vite in another terminal. Its development proxy forwards /api to FastAPI. 
     STUDIO_TEST_DATABASE_URL=postgresql://127.0.0.1/studio_test .venv/bin/python -m pytest -q
 
 [Implementation and verification plan](docs/remaining-features-plan.md)
+
+With the local fixture API running, install Chromium once and run the browser suite:
+
+    cd studio
+    npx playwright install chromium
+    npm run test:e2e
+
+Browser checks create synthetic attempts and a challenge. Point the backend at a disposable database for a clean verification run. Run the API with a private STUDIO_RESOURCE_DIR to try PDF attachments. The optional local ranking and achievement views are enabled only when STUDIO_ENABLE_REWARDS=true.

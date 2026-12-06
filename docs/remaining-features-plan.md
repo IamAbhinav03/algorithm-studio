@@ -122,3 +122,5 @@ Independent review of the feature commits used Chromium, Vitest and isolated Pos
 | Remaining verification | Collect a full branch-coverage report, measure runtime and memory on a lower-powered laptop, run a broader assistive-technology and zoom review, and add fault injection for file-store interruptions and evaluator recovery. Local practice currently implements the merge-sort challenge template. The course rubric remains open. |
 
 Preserve this record alongside the CI result. A planned case is not a result. Tests that exercise destructive operations must use generated schemas or a disposable test database.
+
+The committed Playwright suite passed five journeys covering all lesson links, sorting and packing comparison, saved strategy results and cross-student denial, compact layouts, and staff publication with hidden-case privacy. The isolated database suite passed five tests and left no test schemas behind. Worker histories share checkpoint replay in Merge Sort, Quicksort, Activity Selection and dynamic-programming Knapsack. The other four lessons use common controls over bounded worker results. Per-batch backpressure across all workers remains open.
