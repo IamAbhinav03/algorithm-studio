@@ -58,11 +58,57 @@ function KnapsackPreview({ frame }: { frame: number }) {
   </>
 }
 
+function FractionalPreview({ frame }: { frame: number }) {
+  return <>
+    <rect x="45" y="64" width="140" height="24" rx="4" className="preview-empty" />
+    <rect x="45" y="64" width={frame === 0 ? 28 : 84} height="24" rx="4" className="preview-left" />
+    {frame === 2 && <rect x="129" y="64" width="56" height="24" rx="4" className="preview-output" />}
+    <text className="preview-label" x="115" y="111">capacity {frame === 0 ? '10' : frame === 1 ? '30' : '50'} / 50</text>
+  </>
+}
+
+function MatrixPreview({ frame }: { frame: number }) {
+  return <>
+    <Tile x={76} y={52} value={0} />
+    <Tile x={115} y={52} value={1500} tone={frame > 0 ? 'left' : undefined} />
+    <rect x="134" y="36" width="64" height="32" rx="4" className={frame === 2 ? 'preview-output' : 'preview-empty'} />
+    {frame === 2 && <text className="preview-label" x="166" y="56">4500</text>}
+    <Tile x={115} y={93} value={0} />
+    <Tile x={166} y={93} value={0} />
+    <path className="preview-guide" d="M132 52h6m28 22v3" />
+  </>
+}
+
+function SearchPreview({ frame }: { frame: number }) {
+  return <>
+    <path className="preview-guide" d="M115 48 75 75m40-27 40 27M75 91 55 109m20-18 20 18" />
+    <Tile x={115} y={34} value={7} tone="output" />
+    <Tile x={75} y={83} value={7} tone={frame >= 1 ? 'left' : 'empty'} />
+    <Tile x={155} y={83} value={5} tone={frame === 2 ? 'skipped' : 'right'} />
+    {frame === 2 && <path className="preview-guide" d="m183 78 10 10m0-10-10 10" />}
+  </>
+}
+
+function TravelPreview({ frame }: { frame: number }) {
+  return <>
+    <path className="preview-guide" d="M65 39H165V111H65ZM65 39l100 72m0-72L65 111" />
+    <path className="preview-route" d={frame === 0 ? 'M65 39h100' : frame === 1 ? 'M65 39h100L65 111' : 'M65 39h100L65 111h100z'} />
+    {[[65, 39], [165, 39], [165, 111], [65, 111]].map(([x, y]) =>
+      <circle key={x + ':' + y} cx={x} cy={y} r="8" className="preview-city" />,
+    )}
+  </>
+}
+
 const previews = {
   '/lessons/merge-sort': MergePreview,
   '/lessons/quicksort': QuickPreview,
   '/lessons/activity-selection': SchedulePreview,
   '/lessons/knapsack-dp': KnapsackPreview,
+  '/lessons/fractional-knapsack': FractionalPreview,
+  '/lessons/matrix-chain': MatrixPreview,
+  '/lessons/knapsack-bnb': SearchPreview,
+  '/lessons/travelling-salesperson': TravelPreview,
+  '/lessons/tsp-bnb': TravelPreview,
 }
 
 export function LessonArtwork({ lesson }: { lesson: CatalogueLesson }) {

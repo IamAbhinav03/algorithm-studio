@@ -31,7 +31,7 @@ function FeaturedLesson({ lesson }: { lesson: CatalogueLesson }) {
           <p className="catalogue-meta">{lesson.paradigm} <span aria-hidden="true">·</span> {lesson.structure}</p>
           <h3>{lesson.title}</h3>
           <p>{lesson.description}</p>
-          <a className="catalogue-open" href={lesson.href} aria-label={'Open lesson: ' + lesson.title}>Open lesson <ArrowRight size={17} aria-hidden="true"/></a>
+          <a className="catalogue-open" href={lesson.href} aria-label={'Open lesson: ' + lesson.title + (lesson.title === '0/1 knapsack' ? ' · ' + lesson.paradigm : '')}>Open lesson <ArrowRight size={17} aria-hidden="true"/></a>
         </div>
       </article>
     </li>
