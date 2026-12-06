@@ -26,6 +26,8 @@ export type Receipt = {
   publication_id: string
   status: 'scored' | 'failed'
   score: number | null
+  scored_cases?: number
+  total_cases?: number
 }
 export type Profile = { id: string; name: string; roles: string[]; fixture: boolean }
 
