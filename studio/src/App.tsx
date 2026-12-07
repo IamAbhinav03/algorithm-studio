@@ -5,7 +5,7 @@ import { ChallengeWorkspace } from './ChallengeWorkspace'
 import { Comparison } from './Comparison'
 import { Landing } from './Landing'
 import { Lesson } from './Lesson'
-import { LessonContents, LessonGuide } from './LessonGuide'
+import { LessonGuide } from './LessonGuide'
 import { SignIn } from './SignIn'
 import { QuickSort } from './QuickSort'
 import { Activity } from './Activity'
@@ -42,7 +42,7 @@ export function App() {
   const [signOutError, setSignOutError] = useState(false)
   const lesson = lessonRoutes.get(path)
   const LessonPage = lesson?.Page
-  const practicePage = /^\/challenges(?:\/[^/]+)?$/.test(path) || /^\/practice\/history(?:\/[^/]+)?$/.test(path) || ['/practice/teaching', '/practice/access'].includes(path)
+  const practicePage = /^\/challenges(?:\/[^/]+)?$/.test(path) || /^\/practice\/(?:history(?:\/[^/]+)?|teaching(?:\/.*)?|access)$/.test(path)
 
   useEffect(() => {
     document.title = lesson ? lesson.title + ' · Algorithm Studio' : titles[path] ?? (practicePage ? 'Practice · Algorithm Studio' : 'Page not found · Algorithm Studio')
@@ -89,7 +89,7 @@ export function App() {
       </header>
 
       <main id="main-content" tabIndex={-1}>
-        {path === '/' ? <Landing /> : path === '/lessons' ? <Catalogue /> : path === '/compare' ? <Comparison /> : LessonPage && lesson ? <><LessonContents title={lesson.title} /><LessonPage /><LessonGuide path={path} /></> : practicePage ? <ChallengeWorkspace path={path} /> : path === '/sign-in' ? (
+        {path === '/' ? <Landing /> : path === '/lessons' ? <Catalogue /> : path === '/compare' ? <Comparison /> : LessonPage && lesson ? <><LessonGuide path={path} /><LessonPage /></> : practicePage ? <ChallengeWorkspace path={path} /> : path === '/sign-in' ? (
           <SignIn />
         ) : (
           <section className="shell missing-page">

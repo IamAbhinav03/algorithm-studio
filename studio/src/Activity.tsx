@@ -107,7 +107,7 @@ export function Activity() {
 
   return (
     <div className="shell activity-page">
-      <section className="activity-opening" aria-labelledby="activity-heading">
+      <section className="activity-opening" id="lesson-introduction" aria-labelledby="activity-heading">
         <div>
           <p className="activity-topic">Greedy algorithms · Activity selection</p>
           <h1 id="activity-heading">Which activity goes first?</h1>
@@ -159,8 +159,9 @@ export function Activity() {
           </form>
         </div>
 
+        <div id="lesson-visualizer" className="activity-visualizer">
         {active ? (
-          <div className="activity-board" id="lesson-visualizer">
+          <div className="activity-board">
             <VisualizerTools />
             <header className="activity-board-header">
               <h3>Schedule workbench</h3>
@@ -203,6 +204,7 @@ export function Activity() {
             <StepControls count={decisions.length} cursor={index} seek={setIndex} label="Schedule steps" />
           </div>
         ) : <p className="activity-run-status" role={runError ? 'alert' : 'status'}>{runError || 'Preparing the schedule…'}</p>}
+        </div>
       </section>
     </div>
   )

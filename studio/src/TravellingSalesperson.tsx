@@ -81,7 +81,7 @@ export function TravellingSalesperson() {
 
   return (
     <div className="shell study-lesson">
-      <header className="study-intro">
+      <header className="study-intro" id="lesson-introduction">
         <p className="guide-label">Branch and bound · Depth-first search</p>
         <h1>Which route is cheapest?</h1>
         <p>Start at A, visit each city once and return home. Follow the lower bound to see when a partial route stops being worth exploring.</p>

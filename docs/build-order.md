@@ -16,6 +16,8 @@ Introduce one representative of each paradigm before adding the full examples. A
 
 Add configured identity, role requests and grants. Build a staff draft → validate → publish flow and a student browse → attempt → result path tied to an immutable version. Add authorisation scenarios and a controlled publication race. Implement the actual checker after grading semantics are decided. Treat optional PDFs, rankings and achievements according to course priority and policy.
 
+The local practice prototype now has a staff dashboard, a guided Merge Sort draft editor, public and hidden case controls, draft validation, student preview and a separate publication review. It uses the existing fixture-role API and its versioned publish endpoint. The API currently supports only Merge Sort. Institutional sign-in and live role policy remain unconfigured, and the staff flow still needs an end-to-end run with the local API and database available.
+
 ## 4. Prepare the hosted release
 
 Run the browser workflows, profile a lower-power laptop, review the explanations with learners, verify failure messages and complete the Azure staging checks in A5. Record results after running them. Move any effect that competes with the browser worker off the workspace route or replace it with a lighter version.
