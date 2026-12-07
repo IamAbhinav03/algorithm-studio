@@ -60,6 +60,7 @@ jobs:
           STUDIO_ENABLE_FIXTURES: 'true'
         run: |
           python -m app.seed_sample
+          python -m app.publish_sample
           python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 > /tmp/studio-api.log 2>&1 &
           for attempt in $(seq 1 20); do
             if curl --fail --silent http://127.0.0.1:8000/health; then exit 0; fi

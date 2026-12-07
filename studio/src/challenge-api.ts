@@ -5,6 +5,7 @@ export type Actor = FixtureActor | null
 export type AuthMethods = { google: boolean; google_admin?: boolean; test_login: boolean; fixtures: boolean }
 export type Case = { input: number[]; expected: number[]; public: boolean }
 export type Challenge = {
+  sample?: boolean
   id: string
   title: string
   description: string
@@ -32,6 +33,14 @@ export type Receipt = {
   total_cases?: number
 }
 export type Profile = { id: string; name: string; roles: string[]; fixture: boolean }
+
+export function canTeach(profile?: Profile) {
+  return !!profile?.roles.some(role => ['ta', 'professor', 'admin'].includes(role))
+}
+
+export function canRequestTeachingAccess(profile?: Profile) {
+  return !!profile?.roles.includes('student') && !canTeach(profile)
+}
 
 export class RequestError extends Error {
   constructor(readonly status: number, message: string) { super(message) }

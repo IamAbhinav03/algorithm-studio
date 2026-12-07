@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react'
-import { request, RequestError, type Actor, type Profile } from './challenge-api'
+import { useEffect, useRef, useState } from 'react'
+import { canRequestTeachingAccess, request, RequestError, type Actor, type Profile } from './challenge-api'
 import { lessons } from './lesson-catalogue'
 
 type Progress = { display_name: string | null; lessons: string[]; quizzes_solved: number; challenges: number; streak: number }
 type OwnProgress = Progress & { id: string; visible: boolean }
 
 export function RoleRequestForm({ actor }: { actor: Actor }) {
+  const heading = useRef<HTMLHeadingElement>(null)
   const [status, setStatus] = useState('')
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
@@ -19,8 +20,18 @@ export function RoleRequestForm({ actor }: { actor: Actor }) {
     return () => { active = false }
   }, [actor])
 
+  useEffect(() => {
+    function focusTeachingAccess() {
+      if (window.location.hash === '#teaching-access') heading.current?.focus()
+    }
+
+    focusTeachingAccess()
+    window.addEventListener('hashchange', focusTeachingAccess)
+    return () => window.removeEventListener('hashchange', focusTeachingAccess)
+  }, [])
+
   return <section className="challenge-card practice-extra">
-    <h2>Teaching access</h2>
+    <h2 id="teaching-access" tabIndex={-1} ref={heading}>TA/TF access</h2>
     {status && <p role="status">Latest request: {status}</p>}
     {status !== 'pending' && status !== 'approved' && <form onSubmit={async event => {
       event.preventDefault()
@@ -115,7 +126,7 @@ export function LearningProfile({ publicId, account, actor }: { publicId?: strin
         </div>
         {notice && <p role="status">{notice}</p>}
       </form>
-      {account?.roles.includes('student') && !account.roles.some(role => ['ta', 'professor', 'admin'].includes(role)) && <RoleRequestForm actor={actor} />}
+      {canRequestTeachingAccess(account) && <RoleRequestForm actor={actor} />}
     </>}
   </section>
 }

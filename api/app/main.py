@@ -12,6 +12,7 @@ from .db import DatabaseUnavailable, connect
 from .auth import Identity, actor, request_identity, router as auth_router
 
 from .profiles import record_learning_day, router as profile_router
+from .publish_sample import SAMPLE_OWNER_ID
 from .python_challenges import router as python_router
 from .resource_files import delete_pdf, download_pdf, save_pdf
 
@@ -81,6 +82,8 @@ def draft_out(cur, row):
 def public_out(row, detail=False):
     content = row['content']
     result = {'id':row['challenge_id'], 'publication_id':row['id'], 'version':row['version'], 'title':content['title'], 'description':content['description'], 'template':content['template']}
+    if row['owner_id'] == SAMPLE_OWNER_ID:
+        result['sample'] = True
     if detail: result['cases'] = [c for c in content['cases'] if c['public']]
     return result
 
@@ -210,13 +213,13 @@ def publish(challenge_id: int, body: Publish, identity: Identity = Depends(reque
 @app.get('/api/challenges')
 def catalogue():
     with connect() as conn, conn.cursor() as cur:
-        cur.execute('SELECT p.* FROM publications p JOIN challenges c ON c.current_publication_id=p.id ORDER BY c.id')
+        cur.execute('SELECT p.*,c.owner_id FROM publications p JOIN challenges c ON c.current_publication_id=p.id ORDER BY c.id')
         return {'items':[public_out(r) for r in cur.fetchall()]}
 
 @app.get('/api/challenges/{challenge_id}')
 def challenge(challenge_id: int):
     with connect() as conn, conn.cursor() as cur:
-        cur.execute('SELECT p.* FROM publications p JOIN challenges c ON c.current_publication_id=p.id WHERE c.id=%s',(challenge_id,))
+        cur.execute('SELECT p.*,c.owner_id FROM publications p JOIN challenges c ON c.current_publication_id=p.id WHERE c.id=%s',(challenge_id,))
         row=cur.fetchone()
         if not row: raise HTTPException(404,'Challenge not found')
         return public_out(row,True)
@@ -250,7 +253,11 @@ def strategy_passes(values, strategy):
 @app.post('/api/challenges/{challenge_id}/attempts')
 def submit(challenge_id: int, body: Submission, identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
-        user=actor(cur, identity); require(user,'student')
+        user = actor(cur, identity)
+        if 'student' not in user['roles']:
+            cur.execute('SELECT 1 FROM challenges WHERE id=%s AND owner_id=%s', (challenge_id, SAMPLE_OWNER_ID))
+            if not cur.fetchone():
+                require(user, 'student')
         if sum(value is not None for value in (body.answer, body.answers, body.strategy)) != 1:
             raise HTTPException(422,'Supply exactly one of answer, answers or strategy')
         if body.strategy is not None:
