@@ -2,7 +2,7 @@ export const fixtureActors = ['student', 'student-2', 'ta', 'professor', 'admin'
 
 export type FixtureActor = typeof fixtureActors[number]
 export type Actor = FixtureActor | null
-export type AuthMethods = { google: boolean; test_login: boolean; fixtures: boolean }
+export type AuthMethods = { google: boolean; google_admin?: boolean; test_login: boolean; fixtures: boolean }
 export type Case = { input: number[]; expected: number[]; public: boolean }
 export type Challenge = {
   id: string
