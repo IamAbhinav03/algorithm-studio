@@ -120,3 +120,17 @@
 @media (max-width: 800px) {
   .problem-workspace { grid-template-columns: minmax(0, 1fr); }
 }
+
+.learning-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: .9rem; margin: 1.35rem 0; }
+.learning-stats div { border-block-start: 2px solid var(--accent, currentColor); padding: .8rem 0; }
+.learning-stats dt { color: var(--muted); }
+.learning-stats dd { margin: 0; font: 600 2.4rem var(--display); }
+
+.python-workspace { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); gap: 1.25rem; align-items: start; }
+.python-workspace .challenge-card { min-width: 0; }
+.python-statement { white-space: pre-wrap; overflow-wrap: anywhere; }
+.python-example pre { overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; padding: .75rem; border: 1px solid var(--rule); }
+.python-code { font-family: ui-monospace, monospace; font-size: .94rem; resize: vertical; }
+.python-authoring { max-width: 780px; }
+.python-case { min-width: 0; border: 1px solid var(--rule); margin-block: 1rem; }
+@media (max-width: 760px) { .python-workspace { grid-template-columns: minmax(0, 1fr); } }

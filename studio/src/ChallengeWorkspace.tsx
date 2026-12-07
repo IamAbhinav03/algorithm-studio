@@ -39,6 +39,7 @@ export function ChallengeWorkspace({ path }: { path: string }) {
     return fixtureActors.find(option => option === saved) ?? 'student'
   })
   const methods = useRequest<AuthMethods>(null, '/auth/methods')
+  const pythonJudge = useRequest<{ available: boolean }>(null, '/python/status')
   const actor = methods.data?.fixtures ? selectedFixture : null
   const profile = useRequest<Profile>(actor, '/me')
   const canTeach = profile.data?.roles.some(role => ['ta', 'professor', 'admin'].includes(role))
@@ -52,6 +53,8 @@ export function ChallengeWorkspace({ path }: { path: string }) {
       <div className="practice-bar">
         <nav aria-label="Practice workspace">
           <a href="/challenges">Challenges</a>
+          {pythonJudge.data?.available && <a href="/challenges/python">Python challenges</a>}
+          {canTeach && pythonJudge.data?.available && <a href="/practice/teaching/python">Python authoring</a>}
           {profile.data && <a href="/practice/history">Attempt history</a>}
           {canTeach && <a href="/practice/teaching">Teaching</a>}
           {isAdmin && <a href="/practice/access">Access</a>}
@@ -261,17 +264,6 @@ function ChallengeDetail({ actor, id, profile, signInHref }: { actor: Actor; id:
 
 function History({ actor }: { actor: Actor }) {
   const result = useRequest<{ items: Receipt[] }>(actor, '/attempts')
-  const [message, setMessage] = useState('')
-  const [refresh, setRefresh] = useState(0)
-  const roleRequests = useRequest<{ items: { status: string }[] }>(actor, '/role-requests', refresh)
-  const profile = useRequest<Profile>(actor, '/me')
-  async function requestRole() {
-    try {
-      await request(actor, '/role-requests', 'POST', { role: 'ta', reason: 'I would like to help review practice challenges.' })
-      setMessage('TA request sent.')
-      setRefresh(value => value + 1)
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'Try again.') }
-  }
   return (
     <>
       <h1>Attempt history</h1>
@@ -284,11 +276,7 @@ function History({ actor }: { actor: Actor }) {
           </li>
         ))}</ul>
       ) : <p>Your submitted answers will appear here.</p>}</Result>
-      {profile.data?.roles.includes('student') && <section className="challenge-card"><h2>Teaching access</h2>
-        <Result {...roleRequests}>{({ items }) => items.length > 0 ? <p>Latest request: {items.at(-1)?.status}</p> : <p>Request TA access to help with practice challenges.</p>}</Result>
-        {!profile.data.roles.includes('ta') && <button className="text-action" onClick={() => void requestRole()}>Request TA access</button>}
-        {message && <p role="status">{message}</p>}
-      </section>}
+      <a href="/profile">View my profile and request teaching access</a>
       <PracticeAchievements actor={actor} />
     </>
   )
@@ -519,9 +507,9 @@ function Access({ actor, fixture }: { actor: Actor; fixture: boolean }) {
   return (
     <>
       <h1>Access</h1>
-      <section className="challenge-card"><h2>TA requests</h2>
+      <section className="challenge-card"><h2>TA/TF requests</h2>
         <Result {...result}>{({ items }) => items.length ? <ul>{items.map(entry => (
-          <li key={entry.id}><strong>{entry.user_name ?? entry.user_id ?? entry.id}</strong><p>{entry.reason} · {entry.status}</p>
+          <li key={entry.id}><strong>{entry.user_name ?? entry.user_id ?? entry.id}</strong><p>{entry.reason ?? "No reason recorded"} · {entry.status}</p>
             {entry.status === 'pending' && <div className="practice-actions">
               <button className="practice-action" disabled={busy} onClick={() => void decide(entry.id, 'approve')}>Approve</button>
               <button className="text-action" disabled={busy} onClick={() => void decide(entry.id, 'decline')}>Decline</button>
@@ -543,7 +531,7 @@ function Access({ actor, fixture }: { actor: Actor; fixture: boolean }) {
           </label>
           <label className="challenge-field">Role
             <select value={role} onChange={event => setRole(event.target.value === 'professor' ? 'professor' : 'ta')}>
-              <option value="ta">TA</option><option value="professor">Professor</option>
+              <option value="ta">TA/TF</option><option value="professor">Professor</option>
             </select>
           </label>
           <button className="practice-action" disabled={busy || !user} onClick={() => void changeRole('POST')}>Grant role</button>

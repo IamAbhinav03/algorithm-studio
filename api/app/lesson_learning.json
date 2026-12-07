@@ -1,0 +1,434 @@
+{
+  "merge-sort": {
+    "problem": "Given a list, put its values in ascending order. If two values tie, stable sorting keeps their original order. Think of two students with the same mark whose names were already alphabetical.",
+    "baseline": "Repeatedly scan the unsorted part for its smallest value. You scan about n values, then n − 1, and so on, for Θ(n²) comparisons. Merging exploits the fact that the front of a sorted list is already its minimum.",
+    "questions": [
+      {
+        "id": 1,
+        "difficulty": "Easy",
+        "prompt": "Which array is already sorted?",
+        "choices": [
+          "[3, 1]",
+          "[1, 1, 3]",
+          "[3, 1, 1]"
+        ],
+        "answer": 1,
+        "explanation": "Ascending allows equal neighbours."
+      },
+      {
+        "id": 2,
+        "difficulty": "Medium",
+        "prompt": "What comes next when merging [2, 5] and [1, 4]?",
+        "choices": [
+          "1",
+          "2",
+          "4"
+        ],
+        "answer": 0,
+        "explanation": "Compare only the two front values, 2 and 1."
+      },
+      {
+        "id": 3,
+        "difficulty": "Hard",
+        "prompt": "What does taking the right value first on a tie change?",
+        "choices": [
+          "Worst-case time",
+          "Whether the output is ascending",
+          "The original order of ties"
+        ],
+        "answer": 2,
+        "explanation": "Equal numbers still sort correctly, but their identities can change order."
+      },
+      {
+        "id": 4,
+        "difficulty": "Very hard",
+        "prompt": "What is the maximum comparison count for merging sorted lists of sizes 5 and 8, before copying the leftover tail?",
+        "choices": [
+          "8",
+          "12",
+          "13"
+        ],
+        "answer": 1,
+        "explanation": "At least one of the 13 values is left when the first list runs out. Interleaved values can keep both lists active for 12 comparisons."
+      }
+    ]
+  },
+  "quicksort": {
+    "problem": "Sort a list in ascending order. The version here rearranges the values inside the same array around a chosen pivot.",
+    "baseline": "Scanning for the next smallest value repeats almost the whole search for every position. Quicksort uses one scan to place a pivot and isolate two smaller sorting jobs. Its advantage depends on the sizes of those jobs.",
+    "questions": [
+      {
+        "id": 1,
+        "difficulty": "Easy",
+        "prompt": "Which pivot does this lesson use?",
+        "choices": [
+          "The first value",
+          "The median",
+          "The last value"
+        ],
+        "answer": 2,
+        "explanation": "The visualizer uses the last value in the active range."
+      },
+      {
+        "id": 2,
+        "difficulty": "Medium",
+        "prompt": "After partitioning around 5, which side can hold 5s other than the pivot?",
+        "choices": [
+          "The left side",
+          "The right side only",
+          "Neither side"
+        ],
+        "answer": 0,
+        "explanation": "This partition sends values ≤ 5 to the left."
+      },
+      {
+        "id": 3,
+        "difficulty": "Hard",
+        "prompt": "Which input gives the last-pivot version repeatedly unbalanced splits?",
+        "choices": [
+          "[3, 1, 4, 2]",
+          "[1, 2, 3, 4]",
+          "[2, 4, 1, 3]"
+        ],
+        "answer": 1,
+        "explanation": "The largest value keeps becoming the pivot."
+      },
+      {
+        "id": 4,
+        "difficulty": "Very hard",
+        "prompt": "How many element-to-pivot comparisons does this version make for six ascending distinct values?",
+        "choices": [
+          "6",
+          "12",
+          "15"
+        ],
+        "answer": 2,
+        "explanation": "The active ranges require 5 + 4 + 3 + 2 + 1 comparisons."
+      }
+    ]
+  },
+  "activity-selection": {
+    "problem": "Choose the largest number of non-overlapping bookings for one room. A booking can start exactly when the previous one ends. Each booking counts equally.",
+    "baseline": "You could try every subset and reject overlapping ones. With n bookings there are 2ⁿ subsets, most of which do not need to be checked. Earliest finish leaves the most room for the rest.",
+    "questions": [
+      {
+        "id": 1,
+        "difficulty": "Easy",
+        "prompt": "Can (1,3) and (3,5) both be booked?",
+        "choices": [
+          "Yes",
+          "No",
+          "Only if durations match"
+        ],
+        "answer": 0,
+        "explanation": "The second start can equal the first finish."
+      },
+      {
+        "id": 2,
+        "difficulty": "Medium",
+        "prompt": "Which candidate is considered first: (0,8), (2,4), (1,7)?",
+        "choices": [
+          "(0,8)",
+          "(2,4)",
+          "(1,7)"
+        ],
+        "answer": 1,
+        "explanation": "Finishing time determines the order."
+      },
+      {
+        "id": 3,
+        "difficulty": "Hard",
+        "prompt": "What changes if bookings have different payouts?",
+        "choices": [
+          "The same rule always maximizes payout",
+          "Sort by earliest start to maximize payout",
+          "The earliest-finish proof only guarantees the maximum count"
+        ],
+        "answer": 2,
+        "explanation": "A single long booking could be worth more than several short ones."
+      },
+      {
+        "id": 4,
+        "difficulty": "Very hard",
+        "prompt": "Why can you swap the first booking of an optimal schedule for the earliest-finishing booking?",
+        "choices": [
+          "It has the shortest duration",
+          "Every later booking still starts after it ends",
+          "It starts before every other booking"
+        ],
+        "answer": 1,
+        "explanation": "The replacement ends at or before the original first finish."
+      }
+    ]
+  },
+  "fractional-knapsack": {
+    "problem": "Fill a bag with the greatest possible value without exceeding its weight limit. You may take part of an item and earn the same fraction of its value.",
+    "baseline": "For integer weights you might try every allocation of units. Even that search multiplies the choices across items, and arbitrary fractions have infinitely many possibilities. Comparing value per unit of weight exposes which part to take first.",
+    "questions": [
+      {
+        "id": 1,
+        "difficulty": "Easy",
+        "prompt": "If half of a 20-point item is taken, what value is earned?",
+        "choices": [
+          "5",
+          "10",
+          "20"
+        ],
+        "answer": 1,
+        "explanation": "Value scales in proportion to the fraction taken."
+      },
+      {
+        "id": 2,
+        "difficulty": "Medium",
+        "prompt": "Which ratio is highest: A (weight 2, value 6), B (3, 6), or C (1, 2)?",
+        "choices": [
+          "A",
+          "B",
+          "C"
+        ],
+        "answer": 0,
+        "explanation": "The ratios are 3, 2 and 2."
+      },
+      {
+        "id": 3,
+        "difficulty": "Hard",
+        "prompt": "Capacity 5, items (3,12) and (4,8). What is the maximum value?",
+        "choices": [
+          "12",
+          "20",
+          "16"
+        ],
+        "answer": 2,
+        "explanation": "Take weight 3 from the first item and weight 2 at value 2 per unit from the second."
+      },
+      {
+        "id": 4,
+        "difficulty": "Very hard",
+        "prompt": "What if two items tie on value per unit?",
+        "choices": [
+          "Their order never changes the attainable value",
+          "The heavier must come first",
+          "The lighter must come first"
+        ],
+        "answer": 0,
+        "explanation": "Equal weights taken from either item contribute the same value."
+      }
+    ]
+  },
+  "knapsack-dp": {
+    "problem": "Pick whole items with the most total value under a weight limit. You may use each listed item at most once.",
+    "baseline": "Try taking or skipping each item and examine 2ⁿ subsets. Many branches ask the same question about a prefix of the items and a remaining capacity. A table answers each such subproblem once.",
+    "questions": [
+      {
+        "id": 1,
+        "difficulty": "Easy",
+        "prompt": "Can you take half of an item?",
+        "choices": [
+          "Yes",
+          "No",
+          "Only if the weight is even"
+        ],
+        "answer": 1,
+        "explanation": "Each item is taken whole or skipped."
+      },
+      {
+        "id": 2,
+        "difficulty": "Medium",
+        "prompt": "At capacity 4, can a weight-5 item improve that table cell?",
+        "choices": [
+          "Yes if it is valuable",
+          "Only on the first row",
+          "No"
+        ],
+        "answer": 2,
+        "explanation": "The item does not fit, so copy the value from the previous row."
+      },
+      {
+        "id": 3,
+        "difficulty": "Hard",
+        "prompt": "Why read the previous row in the take case?",
+        "choices": [
+          "It prevents using the same item twice",
+          "It guarantees all items fit",
+          "It records every possible subset"
+        ],
+        "answer": 0,
+        "explanation": "The previous row permits only earlier items."
+      },
+      {
+        "id": 4,
+        "difficulty": "Very hard",
+        "prompt": "Capacity 6 with items (2,5), (4,9), (5,13). What total value wins?",
+        "choices": [
+          "13",
+          "14",
+          "18"
+        ],
+        "answer": 1,
+        "explanation": "The first two use all six units and reach 14. The third cannot be paired with another item."
+      }
+    ]
+  },
+  "matrix-chain": {
+    "problem": "Find the cheapest parenthesization of a fixed sequence of matrices. The order of the matrices stays fixed. The goal is to minimize scalar multiplications.",
+    "baseline": "Try every legal placement of parentheses and count the operations. Many arrangements contain the same contiguous block, so this repeats work. The table finds the best cost for each block and reuses it at larger splits.",
+    "questions": [
+      {
+        "id": 1,
+        "difficulty": "Easy",
+        "prompt": "Can you reorder the input matrices?",
+        "choices": [
+          "No",
+          "Yes, if they are square",
+          "Yes"
+        ],
+        "answer": 0,
+        "explanation": "Only the placement of parentheses changes."
+      },
+      {
+        "id": 2,
+        "difficulty": "Medium",
+        "prompt": "How many scalar multiplications does a 2 × 3 matrix times a 3 × 4 matrix use?",
+        "choices": [
+          "12",
+          "24",
+          "36"
+        ],
+        "answer": 1,
+        "explanation": "There are 2 × 4 outputs, each requiring 3 products."
+      },
+      {
+        "id": 3,
+        "difficulty": "Hard",
+        "prompt": "What does a one-matrix table entry cost?",
+        "choices": [
+          "Its row count",
+          "Its element count",
+          "Zero"
+        ],
+        "answer": 2,
+        "explanation": "There is no multiplication to perform."
+      },
+      {
+        "id": 4,
+        "difficulty": "Very hard",
+        "prompt": "A is 5 × 10, B is 10 × 3, C is 3 × 12. Which cost is smaller?",
+        "choices": [
+          "(AB)C at 330",
+          "A(BC) at 330",
+          "Both cost 330"
+        ],
+        "answer": 0,
+        "explanation": "(AB)C costs 150 + 180. A(BC) costs 360 + 600."
+      }
+    ]
+  },
+  "knapsack-bnb": {
+    "problem": "Choose whole items that maximize value under the capacity, as in the table-based knapsack lesson. Here the result comes from searching a tree of take and skip choices.",
+    "baseline": "An exhaustive tree can visit every subset. Branch and bound estimates the best value a branch could possibly reach. If that estimate cannot beat the best feasible result, the rest of the branch is unnecessary.",
+    "questions": [
+      {
+        "id": 1,
+        "difficulty": "Easy",
+        "prompt": "What is an incumbent?",
+        "choices": [
+          "The next item",
+          "The best feasible answer found so far",
+          "The heaviest possible answer"
+        ],
+        "answer": 1,
+        "explanation": "It provides the score that new branches must beat."
+      },
+      {
+        "id": 2,
+        "difficulty": "Medium",
+        "prompt": "Why allow fractions when computing the bound?",
+        "choices": [
+          "It gives an upper bound",
+          "It changes the final rules",
+          "It makes the estimate feasible"
+        ],
+        "answer": 0,
+        "explanation": "Relaxing the whole-item rule can only increase the best achievable value."
+      },
+      {
+        "id": 3,
+        "difficulty": "Hard",
+        "prompt": "Can a branch bounded by 28 beat a feasible value of 28?",
+        "choices": [
+          "Always",
+          "Only if it has a fraction",
+          "No"
+        ],
+        "answer": 2,
+        "explanation": "A valid upper bound of 28 rules out any strict improvement."
+      },
+      {
+        "id": 4,
+        "difficulty": "Very hard",
+        "prompt": "A node has current value 10 and 4 capacity. Remaining items have (weight, value) (3,9) and (4,8). What is its fractional upper bound?",
+        "choices": [
+          "19",
+          "21",
+          "27"
+        ],
+        "answer": 1,
+        "explanation": "Take all of the first item and one unit of the second: 10 + 9 + 2 = 21."
+      }
+    ]
+  },
+  "travelling-salesperson": {
+    "problem": "Find the cheapest round trip that starts at one city, visits each other city once, and returns home. The input describes travel costs between city pairs.",
+    "baseline": "Keep the starting city fixed and try every order of the remaining cities. There are (n − 1)! such orders before removing symmetric duplicates. A lower bound can rule out a partial route before all its orders are explored.",
+    "questions": [
+      {
+        "id": 1,
+        "difficulty": "Easy",
+        "prompt": "Must the route return to its starting city?",
+        "choices": [
+          "Only when there are four cities",
+          "Yes",
+          "No"
+        ],
+        "answer": 1,
+        "explanation": "The objective is a closed tour."
+      },
+      {
+        "id": 2,
+        "difficulty": "Medium",
+        "prompt": "Can a partial route with a lower bound of 32 beat a complete tour costing 29?",
+        "choices": [
+          "No",
+          "Yes",
+          "It depends on the labels"
+        ],
+        "answer": 0,
+        "explanation": "A valid lower bound means no completion costs less than 32."
+      },
+      {
+        "id": 3,
+        "difficulty": "Hard",
+        "prompt": "What does a node budget stopping a run leave you with?",
+        "choices": [
+          "A proof in every run",
+          "A shorter input",
+          "The best known tour, possibly without a proof"
+        ],
+        "answer": 2,
+        "explanation": "Unexplored branches may still improve the answer."
+      },
+      {
+        "id": 4,
+        "difficulty": "Very hard",
+        "prompt": "A tour uses 6 cities. With one fixed start and symmetric costs, how many distinct tour orders remain up to reversal?",
+        "choices": [
+          "24",
+          "60",
+          "120"
+        ],
+        "answer": 1,
+        "explanation": "The five remaining cities give 5! orders. Each tour has a reversed order with the same cost."
+      }
+    ]
+  }
+}
