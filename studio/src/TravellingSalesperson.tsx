@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { SearchWorkbench, type SearchEntry } from './SearchWorkbench'
-import type { solveTsp } from './tsp-bnb'
+import { maxTravelCost, validTravelCost, type solveTsp } from './tsp-bnb'
 import './knapsack.css'
 
 const matrixSample = [[0, 10, 15, 20], [10, 0, 35, 25], [15, 35, 0, 30], [20, 25, 30, 0]]
@@ -14,7 +14,7 @@ const labels = {
 
 function cellError(matrix: number[][], row: number, column: number) {
   const value = matrix[row][column]
-  if (!Number.isFinite(value) || value < 0 || value > 1_000_000) return 'Enter a cost from 0 to 1,000,000.'
+  if (!validTravelCost(value)) return 'Enter a cost from 0 to 1,000,000.'
   if (value !== matrix[column][row]) return 'Must match ' + city(column) + ' to ' + city(row) + '.'
   return ''
 }
@@ -109,7 +109,7 @@ export function TravellingSalesperson() {
               const id = 'cell-error-' + i + '-' + j
               return <td key={j}>
                 <input aria-label={city(i) + ' to ' + city(j)} aria-invalid={!!message} aria-describedby={message ? id : undefined}
-                  type="number" min={0} max={1_000_000} step="any" required value={Number.isNaN(value) ? '' : value} onChange={event => {
+                  type="number" min={0} max={maxTravelCost} step="any" required value={Number.isNaN(value) ? '' : value} onChange={event => {
                     const next = event.target.valueAsNumber
                     setInput(previous => ({ ...previous, matrix: previous.matrix.map((line, rowIndex) =>
                       rowIndex === i ? line.map((cell, columnIndex) => columnIndex === j ? next : cell) : line) }))

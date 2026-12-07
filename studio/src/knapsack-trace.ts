@@ -1,6 +1,18 @@
 export type Item = { name: string; weight: number; value: number }
 export type Step = { row: number; capacity: number; exclude: number; include: number | null; value: number; take: boolean }
+export function validKnapsackNumber(value: number, min: number, max: number) {
+  return Number.isInteger(value) && value >= min && value <= max
+}
+
+export function validKnapsackInput(items: Item[], capacity: number) {
+  return validKnapsackNumber(capacity, 0, 12) && items.length <= 12 &&
+    items.every(item => validKnapsackNumber(item.weight, 1, 12) && validKnapsackNumber(item.value, 0, 99))
+}
+
 export function calculate(items: Item[], capacity: number) {
+  if (!validKnapsackInput(items, capacity)) {
+    throw new Error('Use up to 12 items and whole numbers for capacity (0–12), weight (1–12), and value (0–99).')
+  }
   const table = Array.from({length:items.length+1},()=>Array<number>(capacity+1).fill(0))
   const steps: Step[] = []
   for (let row=1; row<=items.length; row++) {
