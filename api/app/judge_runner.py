@@ -13,11 +13,14 @@ MEMORY_EXIT = 71
 CONTAINER_PROGRAM = """
 import io
 import json
+import resource
 import sys
 
 job = json.loads(sys.stdin.readline())
 sys.stdin = io.StringIO(job["stdin"])
 try:
+    resource.setrlimit(resource.RLIMIT_AS, (64 * 1024 * 1024,) * 2)
+    resource.setrlimit(resource.RLIMIT_NPROC, (16, 16))
     exec(compile(job["source"], "submission.py", "exec"), {"__name__": "__main__"})
 except MemoryError:
     sys.exit(71)
@@ -75,14 +78,16 @@ def run_case(source, stdin, *, slot=None):
     image = os.getenv('STUDIO_JUDGE_IMAGE', IMAGE)
     runtime = os.getenv('STUDIO_JUDGE_RUNTIME')
     runtime_args = ['--runtime', runtime] if runtime else []
+    # Docker's cgroup also contains gVisor's own threads and memory overhead.
+    process_limit, memory = ('96', '128m') if runtime == 'runsc' else ('16', '64m')
     try:
         if slot and docker('ps', '-aq', '--filter', f'name=^/{name}$').stdout.strip():
             docker('rm', '-f', name)
         docker('create', '--name', name, '--label', 'algorithm-studio.judge=true', '--pull', 'never',
                '--interactive', '--network', 'none', '--read-only', '--ipc', 'none',
                '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges',
-               '--user', '65534:65534', '--pids-limit', '16', '--cpus', '0.5',
-               '--memory', '64m', '--memory-swap', '64m', '--ulimit', 'core=0',
+               '--user', '65534:65534', '--pids-limit', process_limit, '--cpus', '0.5',
+               '--memory', memory, '--memory-swap', memory, '--ulimit', 'core=0',
                '--log-driver', 'none', *runtime_args, image, 'python', '-ISBu', '-c', CONTAINER_PROGRAM)
         payload = (json.dumps({'source':source, 'stdin':stdin}) + '\n').encode()
         with subprocess.Popen(['docker', 'start', '--attach', '--interactive', name],

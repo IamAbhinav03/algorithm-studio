@@ -1,6 +1,8 @@
 # Python challenges
 
-Teaching staff can create a Python 3.12 problem, add examples and hidden cases, save a draft and publish a revision. Open **Practice → Python authoring** with teaching access. The statement should describe input, expected output and constraints. The author supplies the expected outputs. Students read the problem and examples beside the editor, then submit a complete program that uses standard input and output. The original merge-sort strategy challenges still use their own routes and grader.
+**Challenges** opens the Python 3.12 catalogue. **Manage challenges** opens the Python authoring workspace for professors, TAs/TFs and administrators. Authors describe what a program reads and prints, then publish public examples and hidden tests. Learners solve the problem in the editor. **Run examples** executes only the public cases and shows the program's output beside the expected output. **Submit solution** grades the full case set and saves the result. Saved comparison exercises remain available from history.
+
+The built-in **Merge two sorted lists** problem takes two sorted integer lists and prints their merged values. Its old sample link leads to the new Python problem.
 
 ## Run locally
 
@@ -10,14 +12,14 @@ Use a disposable local PostgreSQL database. Install the API dependencies and sta
 docker pull python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 ```
 
-Set `STUDIO_ENABLE_PYTHON_JUDGE=true` in the API and worker shells. Give both the same disposable `STUDIO_DATABASE_URL`. Start the API with `./infra/run-local-api.sh` so its schema is applied. Start Vite in another terminal. In a third terminal, run:
+Set `STUDIO_ENABLE_PYTHON_JUDGE=true` in the API and worker shells. Give both the same disposable `STUDIO_DATABASE_URL`. Start the API with `./infra/run-local-api.sh` so its schema is applied. To publish the built-in sample, run `python -m app.publish_python_sample` with the same database URL. Start Vite in another terminal. In a third terminal, run:
 
 ```sh
 cd api
 .venv/bin/python -m app.judge_worker
 ```
 
-The worker can process a single queued job with `--once`. Fixture accounts allow local role switching from the Practice page. A professor fixture can author a problem and a student fixture can submit it.
+Use `--slot 1` and `--slot 2` to run two workers on the same host. Each slot has an exclusive lock and a fixed container name. The worker can process a single queued job with `--once`. Fixture accounts allow local role switching from the Practice page. A professor fixture can author a problem and a student fixture can submit it.
 
 For a first smoke check, ask the program to double an integer. Use public input `3` with output `6`, and hidden input `12` with output `24`. Try `print(2 * int(input()))`, a wrong answer, and a tiny loop. The page reports the aggregate grade and the verdict. Hidden inputs, expected outputs, and process diagnostics stay in the judge.
 
@@ -27,11 +29,15 @@ For a first smoke check, ask the program to double an integer. Use public input 
 2. The worker claims a PostgreSQL row with a lock and lease. It can recover a job left by a crashed worker. The token prevents a worker from overwriting another worker's result. The worker stops retrying an abandoned job after three deliveries.
 3. The worker starts a fresh container per case. It passes the source and that case's input through standard input. The expected answer remains in the worker. The container runs as an unprivileged user, with networking off, a read-only root filesystem, dropped capabilities, no host mounts or Docker socket, and bounded processes, CPU, memory, time and captured output.
 4. The judge compares output tokens, allowing differences in whitespace. It reports Accepted, Wrong answer, Time limit exceeded, Memory limit exceeded, Runtime error or Output limit exceeded. A timeout means a case exceeded the budget. A memory failure comes from the Python memory exception or Docker's out-of-memory state. An infrastructure failure is shown as a judge error.
-5. The student page polls the private receipt. Each accepted submission records activity for the learner's profile. Other users cannot read that receipt.
+5. The student page polls the private receipt. A submitted solution records activity for the learner's profile. Running examples leaves submission history and profile statistics alone. Other users cannot read that receipt.
 
 ## Production deployment boundary
 
-Keep the Azure web app's judge flag disabled until there is a separate, reviewed judge host. Do not give App Service or a student container a Docker socket. Use a dedicated worker VM whose control process can reach a narrowly scoped PostgreSQL queue role. The student containers need no network route, credentials or volume mounts. Choose a stronger execution boundary for the public service, such as a sandboxed container runtime or per-submission VM. Restrict outbound access from the worker host and keep it out of the Key Vault and storage subnets. The Docker runner accepts an operator-selected `STUDIO_JUDGE_RUNTIME` if that runtime has been installed and verified. Establish job alerts, capacity and cleanup procedures before opening the system to students. Container flags help bound resources. Public service isolation still depends on the selected host and runtime. [Docker runtime settings](https://docs.docker.com/engine/containers/run/) · [Docker resource limits](https://docs.docker.com/engine/containers/resource_constraints/)
+The [judge host template](../infra/azure/judge-host.bicep) provisions a single Central India Linux VM with a Standard SSD and an outbound IPv4 address. Its subnet denies all inbound traffic. The host reaches the existing PostgreSQL database over the peered virtual networks, with TLS certificate validation. It has no managed identity and no route to the application's private storage or Key Vault. Host HTTPS egress is available for installation and updates. Student containers have no network, host mounts or Docker socket.
+
+Install Docker and gVisor on the judge VM, pre-pull the pinned Python image from the local run instructions, and install the worker under `/opt/algorithm-studio`. Enable the two instances of [studio-judge@.service](../infra/azure/studio-judge@.service). The root-owned `/etc/algorithm-studio/judge.env` holds the queue-only PostgreSQL connection. This login can read the queue and update scores and lease fields. It has no access to the accounts table, and it cannot add queue records. Use a protected Azure Run Command parameter for the initial connection string. Validate the exact runtime with successful, timeout and memory-limited cases before enabling `STUDIO_ENABLE_PYTHON_JUDGE` on the web app.
+
+Use the existing PostgreSQL queue. There is no additional queue service. Keep one VM and the two worker instances on that VM to preserve the two-container cap. Disable submission intake on the app before stopping the worker for maintenance. Apply network changes carefully when rerunning the main Azure template because it declares the VNet subnet list.
 
 ## Verification
 
