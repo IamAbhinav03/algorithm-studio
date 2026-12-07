@@ -333,3 +333,74 @@ def test_python_queue_is_private_versioned_and_idempotent(client, monkeypatch):
     assert client.get(receipt_path, headers=student).json()['score'] == 100
     assert client.get(receipt_path, headers={'X-Studio-Actor':'student-2'}).status_code == 404
     assert client.get('/api/profile', headers=student).json()['challenges'] == 1
+
+
+def test_google_admin_is_separate_and_pinned(client, monkeypatch):
+    from urllib.parse import parse_qs, urlsplit
+    import httpx
+    from app import auth
+
+    monkeypatch.setenv('STUDIO_GOOGLE_CLIENT_ID', 'workspace-client')
+    monkeypatch.setenv('STUDIO_GOOGLE_CLIENT_SECRET', 'workspace-test-secret')
+    monkeypatch.setenv('STUDIO_GOOGLE_HOSTED_DOMAIN', 'school.example')
+    monkeypatch.setenv('STUDIO_STUDENT_EMAIL_PATTERN', r'[a-z]+_ug_[0-9]+@school\.example')
+    monkeypatch.setenv('STUDIO_GOOGLE_ADMIN_EMAIL', 'operator@gmail.com')
+    monkeypatch.setenv('STUDIO_GOOGLE_ADMIN_CLIENT_ID', 'admin-client')
+    assert client.get('/api/auth/google?account=admin').status_code == 404
+    monkeypatch.setenv('STUDIO_GOOGLE_ADMIN_CLIENT_SECRET', 'admin-test-secret')
+    assert client.get('/api/auth/methods').json()['google_admin'] is True
+
+    claims = {}
+    exchanges = []
+
+    def token_exchange(url, *, data, timeout):
+        exchanges.append(data)
+        return httpx.Response(200, request=httpx.Request('POST', url), json={'id_token': 'test-token'})
+
+    def verify_token(token, request, audience):
+        assert token == 'test-token'
+        assert exchanges[-1]['client_id'] == audience
+        return dict(claims)
+
+    monkeypatch.setattr(auth.httpx, 'post', token_exchange)
+    monkeypatch.setattr(auth.id_token, 'verify_oauth2_token', verify_token)
+
+    def login(account, email, subject, *, hosted_domain=None, verified=True):
+        redirect = client.get('/api/auth/google', params={'account': account, 'next': '/profile'},
+                              follow_redirects=False)
+        assert redirect.status_code == 303
+        query = parse_qs(urlsplit(redirect.headers['location']).query)
+        expected_client = 'admin-client' if account == 'admin' else 'workspace-client'
+        assert query['client_id'] == [expected_client]
+        assert query.get('hd') == (None if account == 'admin' else ['school.example'])
+        claims.clear()
+        claims.update(iss=auth.GOOGLE_ISSUER, aud=expected_client, nonce=query['nonce'][0],
+                      email_verified=verified, sub=subject, email=email)
+        if hosted_domain:
+            claims['hd'] = hosted_domain
+        response = client.get('/api/auth/google/callback', params={'state': query['state'][0], 'code': 'test-code'},
+                              follow_redirects=False)
+        assert exchanges[-1]['client_secret'] == expected_client.removesuffix('-client') + '-test-secret'
+        return response.headers['location']
+
+    learner = 'learner_ug_2027@school.example'
+    assert login('admin', learner, 'learner-sub', hosted_domain='school.example') == '/sign-in?error=admin'
+    assert login('admin', 'someone@gmail.com', 'other-sub') == '/sign-in?error=admin'
+    assert login('admin', 'operator@gmail.com', 'other-sub', verified=False) == '/sign-in?error=admin'
+    assert login('workspace', 'operator@gmail.com', 'operator-sub') == '/sign-in?error=workspace'
+    assert client.get('/api/me').status_code == 401
+
+    assert login('admin', 'operator@gmail.com', 'operator-sub') == '/profile'
+    admin = client.get('/api/me').json()
+    assert admin['roles'] == ['admin']
+    assert client.get('/api/admin/accounts').status_code == 200
+    assert login('admin', 'operator@gmail.com', 'different-sub') == '/sign-in?error=admin'
+
+    assert login('workspace', learner, 'learner-sub', hosted_domain='school.example') == '/profile'
+    assert client.get('/api/me').json()['roles'] == ['student']
+    assert client.get('/api/admin/accounts').status_code == 403
+
+    with connect() as conn:
+        conn.execute("DELETE FROM roles WHERE user_id=%s AND role='admin'", (admin['id'],))
+    assert login('admin', 'operator@gmail.com', 'operator-sub') == '/profile'
+    assert client.get('/api/me').json()['roles'] == []

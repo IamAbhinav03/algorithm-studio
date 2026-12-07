@@ -7,8 +7,10 @@ export function SignIn() {
   const [methods, setMethods] = useState<AuthMethods>()
   const query = new URLSearchParams(window.location.search)
   const next = query.get('next') ?? ''
-  const [error, setError] = useState(query.get('error') === 'workspace' ?
-    'Sign-in could not be completed. Try again with your Ashoka Workspace account.' : '')
+  const signInError = query.get('error')
+  const [error, setError] = useState(signInError === 'admin'
+    ? 'Administrator sign-in could not be completed. Use the designated Google account.'
+    : signInError === 'workspace' ? 'Sign-in could not be completed. Try again with your Ashoka Workspace account.' : '')
   const [pending, setPending] = useState(false)
   const [serviceError, setServiceError] = useState(false)
   useEffect(() => {
@@ -52,6 +54,11 @@ export function SignIn() {
                 Continue with Google <ArrowRight size={19} aria-hidden="true" />
               </a>
             </> : <p>Institutional sign-in is awaiting configuration.</p>}
+          {methods?.google_admin && (
+            <a className="sign-in-lesson-link" href="/api/auth/google?account=admin&amp;next=%2Fprofile">
+              Administrator sign-in <ArrowRight size={16} aria-hidden="true" />
+            </a>
+          )}
           {methods?.test_login && (
             <form className="sign-in-test-form" onSubmit={event => void signInTestAccount(event)}>
               <h3>Local test account</h3>

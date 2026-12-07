@@ -151,3 +151,9 @@ Application-only releases should preserve these App Service settings. The infras
 | Sign-in needs to be disabled | Remove the production client ID setting and verify that `google` returns false. Existing app sessions are separate from Google and must be revoked in the app if immediate sign-out is required. |
 
 As of this guide's preparation, the live app reports all sign-in methods disabled. These steps describe configuration and acceptance checks. A real production Google exchange has yet to be verified.
+
+## Separate Google sign-in for a designated administrator
+
+Set `STUDIO_GOOGLE_ADMIN_EMAIL` to the one Gmail address authorized to claim the administrator role. The sign-in page shows a separate administrator link. The server checks the signed Google token for the exact verified address and records the Google account ID on first login. Future logins must match that ID. The first login grants the role, so removing the role from the account will not cause it to be granted again on sign-in.
+
+If the existing OAuth project uses an **Internal** audience, create a Web application client in a separate Google Cloud project. Use **External** with the designated account as a test user, or **Personal** if the designated account creates the project and Google offers that audience. Register the same redirect URI as above. Set `STUDIO_GOOGLE_ADMIN_CLIENT_ID` to that client ID and store its secret in Key Vault under a separate name using the steps above. Point `STUDIO_GOOGLE_ADMIN_CLIENT_SECRET` at the new secret and grant the app identity access to that secret. If both admin-specific client settings are omitted, the administrator flow uses the Workspace client, which must have a Google audience that permits the Gmail account. [Google OAuth audiences](https://support.google.com/cloud/answer/15549945)
