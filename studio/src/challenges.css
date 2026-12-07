@@ -120,3 +120,8 @@
 @media (max-width: 800px) {
   .problem-workspace { grid-template-columns: minmax(0, 1fr); }
 }
+
+.learning-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); gap: .9rem; margin: 1.35rem 0; }
+.learning-stats div { border-block-start: 2px solid var(--accent, currentColor); padding: .8rem 0; }
+.learning-stats dt { color: var(--muted); }
+.learning-stats dd { margin: 0; font: 600 2.4rem var(--display); }

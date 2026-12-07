@@ -86,7 +86,7 @@ def digest(token):
 def destination(value):
     if (value and value.startswith('/') and not value.startswith('//') and len(value) <= 300
             and '\\' not in value and not any(ord(ch) <= 32 or ord(ch) == 127 for ch in value)
-            and (value == '/' or re.match(r'^/(lessons|challenges|practice|compare)(?:[/#?]|$)', value))):
+            and (value == '/' or re.match(r'^/(lessons|challenges|practice|compare|profile)(?:[/#?]|$)', value))):
         return value
     return '/challenges'
 
