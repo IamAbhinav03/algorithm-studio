@@ -281,3 +281,123 @@ test('signed-out visitors cannot open challenges from navigation or direct links
   await expect(page.getByRole('link', { name: 'Sign in to view challenges' })).toHaveAttribute('href', '/sign-in?next=%2Fchallenges%2F1')
   await expect(page.getByRole('heading', { name: 'Sort a small array' })).toHaveCount(0)
 })
+
+test('text-based visualizers reject malformed and oversized runs then recover at the supported limit', async ({ page }) => {
+  const cases = [
+    ['/lessons/merge-sort', 'Your list', 'Run this list', '1,,2', '9999, 2', '999, -999, 0, 2, -2, 2, 3, 4, 5, 6, 7, 8'],
+    ['/lessons/quicksort', 'Your list', 'Run', 'a, 2', '1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13', '999, -999, 0, 2, -2, 2, 3, 4, 5, 6, 7, 8'],
+    ['/lessons/activity-selection', 'Bookings (start–finish)', 'Run', '5-1', '2-25', '0-3, 3-6, 6-9, 9-12, 12-15, 15-18, 18-21, 21-24'],
+    ['/lessons/matrix-chain', 'Matrix dimensions', 'Run dimensions', '2, 1.5', '1001, 1000', '1000,1000,1000,1000,1000,1000,1000,1000,1000'],
+  ]
+
+  for (const [route, label, button, malformed, tooLarge, limit] of cases) {
+    await page.goto(route)
+    const field = page.getByLabel(label, { exact: true })
+    const run = page.getByRole('button', { name: button, exact: true })
+    for (const invalid of ['', malformed, tooLarge]) {
+      await field.fill(invalid)
+      await run.click()
+      await expect(page.getByRole('alert')).toBeVisible()
+    }
+    await field.fill(limit)
+    await run.click()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    const step = page.getByRole('slider', { name: 'Step', exact: true })
+    await expect(step).toBeEnabled()
+    await step.press('End')
+    await expect.poll(async () => Number(await step.inputValue())).toBeGreaterThan(0)
+    await step.press('Home')
+    await expect(step).toHaveValue('0')
+  }
+})
+
+test('0/1 knapsack rejects fractions and out-of-range edits while preserving the last valid replay', async ({ page }) => {
+  await page.goto('/lessons/knapsack-dp')
+  const capacity = page.getByLabel('Bag capacity')
+  const weight = page.getByRole('group', { name: 'Item A' }).getByLabel('Weight')
+  const value = page.getByRole('group', { name: 'Item A' }).getByLabel('Value')
+  const slider = page.getByRole('slider', { name: 'Step', exact: true })
+  await expect(slider).toBeEnabled()
+  await slider.press('End')
+  await expect(page.getByRole('heading', { name: 'Best value: 7' })).toBeVisible()
+
+  await weight.fill('1.5')
+  await capacity.fill('99')
+  await value.fill('')
+  for (const input of [weight, capacity, value]) await expect(input).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByRole('alert')).toContainText('Showing the last valid table')
+  await expect(page.getByRole('heading', { name: 'Best value: 7' })).toBeVisible()
+
+  await weight.fill('2')
+  await value.fill('3')
+  await capacity.fill('12')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(slider).toBeEnabled()
+  await slider.press('End')
+  await expect(page.getByRole('heading', { name: 'Best value: 12' })).toBeVisible()
+
+  await capacity.fill('')
+  await capacity.fill('12')
+  await expect(slider).toBeEnabled()
+  await slider.press('End')
+  await expect(page.getByRole('heading', { name: 'Best value: 12' })).toBeVisible()
+})
+
+test('numeric visualizers constrain invalid values and handle zero capacity and large search matrices', async ({ page }) => {
+  await page.goto('/lessons/fractional-knapsack')
+  const weight = page.getByRole('group', { name: 'Item 1' }).getByLabel('Weight')
+  const fractionalRun = page.getByRole('button', { name: 'Run these items' })
+  await weight.fill('0')
+  await fractionalRun.click()
+  await expect(weight).toBeFocused()
+  await weight.fill('10000')
+  await page.getByLabel('Capacity', { exact: true }).fill('0')
+  await fractionalRun.click()
+  await page.getByRole('slider', { name: 'Step', exact: true }).press('End')
+  await expect(page.getByRole('heading', { name: 'No room for A' })).toBeVisible()
+
+  await page.goto('/lessons/knapsack-bnb')
+  const packingRun = page.getByRole('button', { name: 'Run search' })
+  const budget = page.getByLabel('Node budget')
+  await budget.fill('5001')
+  await expect(packingRun).toBeDisabled()
+  await budget.fill('5000')
+  await page.getByLabel('Capacity', { exact: true }).fill('0')
+  await packingRun.click()
+  await expect(page.getByRole('heading', { name: 'Value 0 · Empty bag' })).toBeVisible()
+
+  await page.goto('/lessons/travelling-salesperson')
+  const routeRun = page.getByRole('button', { name: 'Run search' })
+  await page.getByLabel('Number of cities').selectOption('9')
+  await page.getByLabel('A to B', { exact: true }).fill('1000001')
+  await expect(routeRun).toBeDisabled()
+  await page.getByLabel('A to B', { exact: true }).fill('1000000')
+  await expect(routeRun).toBeDisabled()
+  await page.getByLabel('B to A', { exact: true }).fill('1000000')
+  await page.getByRole('combobox', { name: 'Display', exact: true }).selectOption('summary')
+  await routeRun.click()
+  await expect(page.getByRole('heading', { name: 'Retained decisions' })).toBeVisible()
+})
+
+test('a cancelled partial merge trace never offers a Sorted result', async ({ page }) => {
+  await page.addInitScript(() => {
+    const NativeWorker = window.Worker
+    window.Worker = class InitialFrameOnlyWorker extends NativeWorker {
+      set onmessage(listener: Worker['onmessage']) {
+        super.onmessage = event => {
+          if (event.data.initial) {
+            document.documentElement.dataset.auditInitialFrame = 'received'
+            listener?.call(this, event)
+          }
+        }
+      }
+    }
+  })
+  await page.goto('/lessons/merge-sort')
+  await expect(page.locator('html')).toHaveAttribute('data-audit-initial-frame', 'received')
+  await expect(page.getByText('Preparing run', { exact: true })).toBeVisible()
+  await page.getByRole('button', { name: 'Cancel run' }).click()
+  await expect(page.getByRole('button', { name: 'Sorted', exact: false })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Play', exact: true })).toBeDisabled()
+  await expect(page.getByRole('slider', { name: 'Step', exact: true })).toBeDisabled()
+})

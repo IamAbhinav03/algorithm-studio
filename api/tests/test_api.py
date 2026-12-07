@@ -452,3 +452,22 @@ def test_published_sample_accepts_signed_in_users_without_changing_course_permis
     assert 'sample' not in course
     course_body = {**body, 'submission_id': 'course-attempt', 'publication_id': course['publication_id']}
     assert client.post(f'/api/challenges/{course_id}/attempts', json=course_body, headers=staff).status_code == 403
+
+
+def test_example_runs_share_the_queue_limit_without_recording_challenge_progress(client, monkeypatch):
+    from app.publish_python_sample import publish_python_sample
+
+    monkeypatch.setenv('STUDIO_ENABLE_PYTHON_JUDGE', 'true')
+    student = {'X-Studio-Actor': 'student'}
+    other_student = {'X-Studio-Actor': 'student-2'}
+    challenge = publish_python_sample()
+    path = f'/api/python/challenges/{challenge}/submissions'
+    payload = {'revision': 1, 'source': 'print(*[])', 'mode': 'examples'}
+
+    jobs = [client.post(path, headers=student, json={**payload, 'id': str(uuid4())}) for _ in range(3)]
+    assert all(job.status_code == 202 for job in jobs)
+    assert client.post(path, headers=student, json={**payload, 'id': str(uuid4())}).status_code == 429
+    assert client.post(path, headers=other_student, json={**payload, 'id': str(uuid4())}).status_code == 202
+    assert client.get(path, headers=student).json() == {'items': []}
+    assert client.get('/api/profile', headers=student).json()['challenges'] == 0
+    assert client.get('/api/python/submissions/' + jobs[0].json()['id'], headers=other_student).status_code == 404

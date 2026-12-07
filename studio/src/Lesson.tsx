@@ -61,13 +61,14 @@ export function Lesson() {
   const last = Math.max(0, size - 1)
   const frame = frames?.at(cursor) ?? placeholder
   const ready = size > 0 && !loading
+  const hasSortedFrame = ready && frames?.at(last)?.kind === 'done'
   const mergeAt = frames?.findIndex(step => step.kind === 'merge' && step.path === '') ?? -1
   const tieAt = frames?.findIndex(step => step.kind === 'compare'
     && step.left[step.leftIndex]?.value === step.right[step.rightIndex]?.value) ?? -1
   const chapters = [
     { label: 'Split', index: frames?.findIndex(step => step.kind === 'split') ?? -1 },
     { label: 'Final merge', index: mergeAt },
-    { label: 'Sorted', index: ready ? last : -1 },
+    { label: 'Sorted', index: hasSortedFrame ? last : -1 },
   ]
 
   function load(next: number[]) {
@@ -156,7 +157,7 @@ export function Lesson() {
   }
 
   function toggle() {
-    if (!ready) return
+    if (!ready || last === 0) return
     if (!playing && cursor >= last) seek(0)
     setStopped(false)
     setPlaying(!playing)
@@ -201,7 +202,7 @@ export function Lesson() {
   }
 
   const range = frame.lo + 1 === frame.hi ? String(frame.hi) : (frame.lo + 1) + '–' + frame.hi
-  const section = cursor === last && ready ? 2 : mergeAt >= 0 && cursor >= mergeAt ? 1 : 0
+  const section = cursor === last && hasSortedFrame ? 2 : mergeAt >= 0 && cursor >= mergeAt ? 1 : 0
 
   return (
       <div className="shell">
@@ -272,7 +273,7 @@ export function Lesson() {
           <div className="transport">
             <div className="transport-buttons">
               <button type="button" className="icon-control" aria-label="Previous step" title="Previous step (←)" disabled={!ready || cursor === 0} onClick={() => seek(cursor - 1)}><ArrowLeft size={19} /></button>
-              <button type="button" className="play-control" onClick={toggle} disabled={!ready}>
+              <button type="button" className="play-control" onClick={toggle} disabled={!ready || last === 0}>
                 {playing ? <Pause size={16} aria-hidden="true"/> : <Play size={16} aria-hidden="true"/>}{playing ? 'Pause' : 'Play'}
               </button>
               <button type="button" className="icon-control" aria-label="Next step" title="Next step (→)" disabled={!ready || cursor === last} onClick={() => seek(cursor + 1, true)}><ArrowRight size={19} /></button>
@@ -280,7 +281,7 @@ export function Lesson() {
             <div className="scrubber">
               <span id="step-label">{ready ? cursor + 1 : '–'} / {ready ? size : '–'}</span>
               <input type="range" aria-label="Step" aria-valuetext={ready ? 'Step ' + (cursor + 1) + ' of ' + size : 'Preparing run'}
-                min={0} max={Math.max(1, last)} value={cursor} disabled={!ready}
+                min={0} max={last} value={cursor} disabled={!ready || last === 0}
                 onChange={event => seek(Number(event.target.value))} />
             </div>
             <div className="utility-buttons">
