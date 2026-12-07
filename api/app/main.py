@@ -211,14 +211,16 @@ def publish(challenge_id: int, body: Publish, identity: Identity = Depends(reque
         return {'publication_id':publication_id,'version':version}
 
 @app.get('/api/challenges')
-def catalogue():
+def catalogue(identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
+        actor(cur, identity)
         cur.execute('SELECT p.*,c.owner_id FROM publications p JOIN challenges c ON c.current_publication_id=p.id ORDER BY c.id')
         return {'items':[public_out(r) for r in cur.fetchall()]}
 
 @app.get('/api/challenges/{challenge_id}')
-def challenge(challenge_id: int):
+def challenge(challenge_id: int, identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
+        actor(cur, identity)
         cur.execute('SELECT p.*,c.owner_id FROM publications p JOIN challenges c ON c.current_publication_id=p.id WHERE c.id=%s',(challenge_id,))
         row=cur.fetchone()
         if not row: raise HTTPException(404,'Challenge not found')
@@ -396,8 +398,9 @@ async def upload_publication_resource(publication_id: int, request: Request, ide
     return await save_resource(request,publication_id,None,None)
 
 @app.get('/api/publications/{publication_id}/resources')
-def list_publication_resources(publication_id: int):
+def list_publication_resources(publication_id: int, identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
+        actor(cur, identity)
         publication_access(cur,publication_id)
         cur.execute('SELECT * FROM resources WHERE publication_id=%s ORDER BY id',(publication_id,))
         return {'items':[resource_meta(row) for row in cur.fetchall()]}
@@ -418,10 +421,11 @@ def list_attempt_resources(submission_id: str, identity: Identity = Depends(requ
 @app.get('/api/resources/{resource_id}')
 def download_resource(resource_id: str, identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
+        user = actor(cur, identity)
         cur.execute('SELECT * FROM resources WHERE id=%s',(resource_id,)); row=cur.fetchone()
         if not row: raise HTTPException(404,'Resource not found')
         if row['publication_id'] is not None: publication_access(cur,row['publication_id'])
-        else: attempt_access(cur,actor(cur, identity),row['student_id'],row['submission_id'])
+        else: attempt_access(cur,user,row['student_id'],row['submission_id'])
     return download_pdf(row['file_key'])
 
 class RewardPreference(BaseModel):

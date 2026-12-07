@@ -29,8 +29,8 @@ The trace for browser exploration lives in memory. The database stores practice 
 
 | Actor | Typical actions |
 | --- | --- |
-| Anonymous visitor | Run lessons, compare supported strategies and read published challenges. |
-| Verified Workspace user | Establish a session. Student permissions are granted on first login when the approved email rule matches. |
+| Anonymous visitor | Run lessons and compare supported strategies. |
+| Verified Workspace user | Browse published challenges and submit the built-in sample. Student permissions are granted on first login when the approved email rule matches. |
 | Student | Submit practice, see their attempts and feedback, and request TA access. |
 | TA or professor | Draft and publish supported challenges. Review and give feedback on attempts for their own challenges. |
 | Administrator | Manage roles and TA requests. Admin access is initially granted to a named, verified account by an authorized database operator. |
@@ -41,7 +41,7 @@ The trace for browser exploration lives in memory. The database stores practice 
 2. Publish checks the submitted draft revision, requires public and hidden cases, and verifies that expected arrays are correctly sorted. A successful publish creates an immutable publication and moves the challenge's current publication pointer to it.
 3. A student submits an answer tied to that publication and a client-generated submission ID. Retrying the same submission returns its receipt. Reusing the ID with different content or submitting against an outdated publication fails with a conflict. Database locks coordinate submit with publish.
 4. The server grades typed array answers against public cases or runs its own merge logic against all cases for a structured strategy submission. The API returns the score and rubric summary. Hidden cases stay on the server. The practice editor does not execute arbitrary submitted programs.
-5. A teacher can leave feedback on a permitted attempt. Publication PDFs can be public. Attempt PDFs are restricted to the student, the challenge owner with teaching access, and administrators. The [PDF adapter](../api/app/resource_files.py) stores bytes in local private storage during development and in a private Blob container in Azure. The API checks access before retrieving bytes and attempts cleanup if metadata insertion fails.
+5. A teacher can leave feedback on a permitted attempt. Publication PDFs are available to signed-in users. Attempt PDFs are restricted to the student, the challenge owner with teaching access, and administrators. The [PDF adapter](../api/app/resource_files.py) stores bytes in local private storage during development and in a private Blob container in Azure. The API checks access before retrieving bytes and attempts cleanup if metadata insertion fails.
 
 The [migrations](../api/migrations/) define the database. Migrations and sample seeding are separate. Hosted releases use production tables and a restricted database login. Local fixtures and rewards are separately enabled for development or testing.
 
@@ -54,7 +54,7 @@ The [migrations](../api/migrations/) define the database. Migrations and sample 
 | Vitest and TypeScript production build | Algorithm examples, bounded cases, playback and types run against the current code. |
 | pytest against disposable PostgreSQL | Roles, session policy, publication conflicts, retry behavior, privacy, and PDF storage behavior. Google tests use controlled claims. |
 | Playwright | Browser catalogue navigation, playback, layout and authenticated practice workflows with synthetic local data. |
-| Live smoke checks | `/_release` identifies the deployed build. `/health` checks the process. `/api/challenges` also exercises PostgreSQL. Anonymous access to protected API routes should return `401`. |
+| Live smoke checks | `/_release` identifies the deployed build. `/health` checks the process. A signed-in request to `/api/challenges` also exercises PostgreSQL. Anonymous access to protected API routes should return `401`. |
 | Production OAuth acceptance | A real Workspace student and a non-student account exercise the actual Google callback, token checks and access rules. Run this after configuration. |
 
 The checked-in [CI workflow](../.github/workflows/verify.yml) lists the runnable steps. The [product brief](product.md) and [course references](../reference/README.md) distinguish course requirements and open decisions from what the current software does.

@@ -47,9 +47,9 @@ def test_publication_retry_and_privacy(client):
     staff={'X-Studio-Actor':'professor'}; student={'X-Studio-Actor':'student'}
     draft={'title':'Sort','description':'Practice','template':'merge-sort','cases':[{'input':[2,1], 'expected':[1,2], 'public':True},{'input':[3,1], 'expected':[1,3], 'public':False}]}
     d=client.post('/api/staff/challenges',headers=staff,json=draft).json(); cid=d['id']
-    assert client.get('/api/challenges').json()['items']==[]
+    assert client.get('/api/challenges', headers={'X-Studio-Actor': 'student'}).json()['items']==[]
     pub=client.post(f'/api/staff/challenges/{cid}/publish',headers=staff,json={'revision':1}).json()
-    assert len(client.get(f'/api/challenges/{cid}').json()['cases'])==1
+    assert len(client.get(f'/api/challenges/{cid}', headers=student).json()['cases'])==1
     body={'submission_id':'one','publication_id':pub['publication_id'],'answer':[1,2]}
     first=client.post(f'/api/challenges/{cid}/attempts',headers=student,json=body)
     assert first.json()['score']==100
@@ -61,8 +61,8 @@ def test_publication_retry_and_privacy(client):
 def test_sample_and_feedback(client):
     from app.seed_sample import seed
     assert seed() == seed()
-    assert len(client.get('/api/challenges').json()['items']) == 1
-    challenge=client.get('/api/challenges').json()['items'][0]
+    assert len(client.get('/api/challenges', headers={'X-Studio-Actor': 'student'}).json()['items']) == 1
+    challenge=client.get('/api/challenges', headers={'X-Studio-Actor': 'student'}).json()['items'][0]
     student={'X-Studio-Actor':'student'}; staff={'X-Studio-Actor':'professor'}
     path=f"/api/challenges/{challenge['id']}/attempts"
     body={'submission_id':'sample','publication_id':challenge['publication_id'],'answers':[[2,2,4,7]]}
@@ -79,7 +79,7 @@ def test_sample_and_feedback(client):
 
 def test_resources_and_rewards(client,monkeypatch,tmp_path):
     from app.seed_sample import seed
-    seed(); challenge=client.get('/api/challenges').json()['items'][0]
+    seed(); challenge=client.get('/api/challenges', headers={'X-Studio-Actor': 'student'}).json()['items'][0]
     student={'X-Studio-Actor':'student'}; staff={'X-Studio-Actor':'professor'}
     path=f"/api/challenges/{challenge['id']}/attempts"
     client.post(path,headers=student,json={'submission_id':'pdf','publication_id':challenge['publication_id'],'answer':[2,2,4,7]})
@@ -92,6 +92,14 @@ def test_resources_and_rewards(client,monkeypatch,tmp_path):
     assert client.get(f'/api/resources/{resource_id}',headers=student).content==pdf
     assert client.get(f'/api/resources/{resource_id}',headers={'X-Studio-Actor':'student-2'}).status_code==403
     assert client.get(f'/api/resources/{resource_id}',headers=staff).content==pdf
+    publication_resources = f"/api/publications/{challenge['publication_id']}/resources"
+    attachment = client.post(publication_resources, headers={**staff, 'Content-Type': 'application/pdf'}, content=pdf)
+    assert attachment.status_code == 201
+    attachment_url = '/api/resources/' + attachment.json()['id']
+    assert client.get(publication_resources).status_code == 401
+    assert client.get(attachment_url).status_code == 401
+    assert client.get(publication_resources, headers=student).status_code == 200
+    assert client.get(attachment_url, headers=student).content == pdf
     assert client.post('/api/attempts/pdf/resources',headers=headers,content=b'bad').status_code==422
     monkeypatch.setenv('STUDIO_PDF_MAX_BYTES','3')
     assert client.post('/api/attempts/pdf/resources',headers=headers,content=pdf).status_code==413
@@ -120,7 +128,7 @@ def test_strategy_scores_hidden_cases_without_disclosing_them(client):
     assert submit('descending','descending','left').json()['score']==50
     assert submit('unstable','ascending','right').json()==unstable.json()
     assert submit('unstable','ascending','left').status_code==409
-    assert '4, 4' not in client.get(f'/api/challenges/{cid}').text
+    assert '4, 4' not in client.get(f'/api/challenges/{cid}', headers=student).text
     assert '4, 4' not in unstable.text
     assert client.post(path,headers=student,json={'submission_id':'invalid','publication_id':publication,'strategy':{'order':'code','tie':'left'}}).status_code==422
 
@@ -140,7 +148,7 @@ def test_password_session_access_csrf_logout_and_fixture_boundary(client, monkey
         conn.execute('INSERT INTO auth_test_accounts(email,user_id,password_hash) VALUES (%s,%s,%s)',
                      ('fixture@example.test', user_id, auth.password_hasher.hash(password)))
 
-    assert client.get('/api/challenges').status_code == 200
+    assert client.get('/api/challenges').status_code == 401
     assert client.get('/api/me', headers={'X-Studio-Actor': 'admin'}).status_code == 401
     assert client.post('/api/role-requests').status_code == 401
     data = {'email': 'fixture@example.test', 'password': password, 'next': '//example.test'}
@@ -156,6 +164,7 @@ def test_password_session_access_csrf_logout_and_fixture_boundary(client, monkey
 
     user = client.get('/api/me', headers={'X-Studio-Actor': 'admin'}).json()
     assert user['id'] == user_id and user['roles'] == ['student'] and user['fixture'] is False
+    assert client.get('/api/challenges').status_code == 200
     assert client.post('/api/role-requests', headers={**headers, 'Origin': 'https://outside.example'}).status_code == 403
     assert client.post('/api/role-requests', headers=headers, json={'reason':'Help students review and practise algorithms.'}).status_code == 201
     assert client.get('/api/admin/accounts').status_code == 403
@@ -310,11 +319,13 @@ def test_python_queue_is_private_versioned_and_idempotent(client, monkeypatch):
     assert client.post('/api/staff/python', headers=student, json=draft).status_code == 403
     row = client.post('/api/staff/python', headers=staff, json=draft).json()
     url = '/api/python/challenges/' + row['id']
-    assert client.get(url).status_code == 404
+    assert client.get('/api/python/challenges').status_code == 401
+    assert client.get(url).status_code == 401
+    assert client.get(url, headers=student).status_code == 404
     publish = '/api/staff/python/' + row['id'] + '/publish'
     assert client.post(publish, headers=staff, json={'revision': 0}).status_code == 409
     assert client.post(publish, headers=staff, json={'revision': 1}).status_code == 200
-    published = client.get(url).json()
+    published = client.get(url, headers=student).json()
     assert '421' not in str(published)
     body = {'id': str(uuid4()), 'source': 'print(int(input()) * 2)', 'revision': 1}
     route = url + '/submissions'
@@ -416,7 +427,9 @@ def test_published_sample_accepts_signed_in_users_without_changing_course_permis
         assert conn.execute('SELECT 1 FROM roles WHERE user_id=%s', (SAMPLE_OWNER_ID,)).fetchone() is None
         assert conn.execute('SELECT 1 FROM auth_identities WHERE user_id=%s', (SAMPLE_OWNER_ID,)).fetchone() is None
 
-    detail = client.get(f'/api/challenges/{sample_id}').json()
+    assert client.get('/api/challenges').status_code == 401
+    assert client.get(f'/api/challenges/{sample_id}').status_code == 401
+    detail = client.get(f'/api/challenges/{sample_id}', headers={'X-Studio-Actor': 'student'}).json()
     assert detail['sample'] is True
     assert len(detail['cases']) == 1 and detail['cases'][0]['public']
     path = f'/api/challenges/{sample_id}/attempts'
@@ -435,7 +448,7 @@ def test_published_sample_accepts_signed_in_users_without_changing_course_permis
     assert client.post(path, json=incorrect, headers=student).json()['score'] == 0
 
     course_id = seed()
-    course = client.get(f'/api/challenges/{course_id}').json()
+    course = client.get(f'/api/challenges/{course_id}', headers=staff).json()
     assert 'sample' not in course
     course_body = {**body, 'submission_id': 'course-attempt', 'publication_id': course['publication_id']}
     assert client.post(f'/api/challenges/{course_id}/attempts', json=course_body, headers=staff).status_code == 403

@@ -1,0 +1,30 @@
+.profile-form {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+}
+.profile-form > :is(p, h2) { margin: 0; }
+.profile-form .challenge-field { width: min(100%, 35rem); }
+.profile-form-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--control-height);
+}
+.profile-form-checkbox input {
+  margin: 0;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--action);
+}
+.profile-form-help {
+  font-size: 14px;
+  color: var(--muted);
+}
+.profile-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding-block-start: 4px;
+}

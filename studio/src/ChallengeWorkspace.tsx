@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowRight } from 'lucide-react'
-import { canTeach, fixtureActors, parseIntegers, request, RequestError, type Actor, type AuthMethods, type FixtureActor, type Case, type Challenge, type Draft, type Profile, type Receipt } from './challenge-api'
+import { canTeach, fixtureActors, parseIntegers, request, RequestError, type Actor, type FixtureActor, type Case, type Challenge, type Draft, type Profile, type Receipt } from './challenge-api'
 import { ChallengeRankings, PracticeAchievements, PracticeResources, TeachingFeedback, StudentFeedback } from './PracticeExtras'
 import { readStrategy, runPublicExample, starterCode } from './challenge-program'
 import './challenges.css'
@@ -33,18 +33,12 @@ function Result<T>({ data, error, children }: { data: T | undefined; error: stri
   return children(data)
 }
 
-export function ChallengeWorkspace({ path }: { path: string }) {
-  const [selectedFixture, setActor] = useState<FixtureActor>(() => {
-    const saved = sessionStorage.getItem('studio.practice-actor')
-    return fixtureActors.find(option => option === saved) ?? 'student'
-  })
-  const methods = useRequest<AuthMethods>(null, '/auth/methods')
+export function ChallengeWorkspace({ path, actor, profile, onFixtureChange }: {
+  path: string; actor: Actor; profile: Profile; onFixtureChange: (actor: FixtureActor) => void
+}) {
   const pythonJudge = useRequest<{ available: boolean }>(null, '/python/status')
-  const actor = methods.data?.fixtures ? selectedFixture : null
-  const profile = useRequest<Profile>(actor, '/me')
-  const teaching = canTeach(profile.data)
-  const isAdmin = profile.data?.roles.includes('admin')
-  const signInHref = '/sign-in?' + new URLSearchParams({ next: path })
+  const teaching = canTeach(profile)
+  const isAdmin = profile.roles.includes('admin')
   const challengeId = path.match(/^\/challenges\/([^/]+)$/)?.[1]
   const attemptId = path.match(/^\/practice\/history\/([^/]+)$/)?.[1]
 
@@ -55,29 +49,25 @@ export function ChallengeWorkspace({ path }: { path: string }) {
           <a href="/challenges">Challenges</a>
           {pythonJudge.data?.available && <a href="/challenges/python">Python challenges</a>}
           {teaching && pythonJudge.data?.available && <a href="/practice/teaching/python">Python authoring</a>}
-          {profile.data && <a href="/practice/history">Attempt history</a>}
+          <a href="/practice/history">Attempt history</a>
           {teaching && <a href="/practice/teaching">Teaching</a>}
           {isAdmin && <a href="/practice/access">TA/TF requests</a>}
         </nav>
-        {methods.data?.fixtures && (!profile.data || profile.data.fixture) && <label>Local test role
-          <select value={selectedFixture} onChange={event => {
+        {profile.fixture && actor && <label>Local test role
+          <select value={actor} onChange={event => {
             const selected = fixtureActors.find(option => option === event.target.value)
-            if (selected) {
-              sessionStorage.setItem('studio.practice-actor', selected)
-              setActor(selected)
-            }
+            if (selected) onFixtureChange(selected)
           }}>
             {fixtureActors.map(option => <option key={option}>{option}</option>)}
           </select>
         </label>}
       </div>
-      {profile.error && profile.status !== 401 && <p role="status" className="challenge-note">The practice service is unavailable.</p>}
       {path === '/challenges' && <ChallengeList key={actor} actor={actor} />}
-      {challengeId && <ChallengeDetail key={(profile.data?.id ?? actor ?? 'visitor') + challengeId} actor={actor} id={challengeId} profile={profile.data} signInHref={signInHref} />}
-      {path === '/practice/history' && (profile.data ? <History key={profile.data.id} actor={actor} /> : profile.status === 401 && <a href={signInHref}>Sign in to view your attempts</a>)}
-      {attemptId && (profile.data ? <AttemptDetail key={profile.data.id + attemptId} actor={actor} id={attemptId} /> : profile.status === 401 && <a href={signInHref}>Sign in to view this attempt</a>)}
+      {challengeId && <ChallengeDetail key={profile.id + challengeId} actor={actor} id={challengeId} profile={profile} />}
+      {path === '/practice/history' && <History key={profile.id} actor={actor} />}
+      {attemptId && <AttemptDetail key={profile.id + attemptId} actor={actor} id={attemptId} />}
       {path.startsWith('/practice/teaching') && (teaching ? <Teaching key={path} actor={actor} path={path} /> : <p>Teaching access is required.</p>)}
-      {path === '/practice/access' && (isAdmin ? <Access key={actor} actor={actor} fixture={!!profile.data?.fixture} /> : <p>Administrator access is required.</p>)}
+      {path === '/practice/access' && (isAdmin ? <Access key={actor} actor={actor} fixture={profile.fixture} /> : <p>Administrator access is required.</p>)}
     </div>
   )
 }
@@ -107,11 +97,12 @@ function ChallengeList({ actor }: { actor: Actor }) {
   )
 }
 
-function ChallengeDetail({ actor, id, profile, signInHref }: { actor: Actor; id: string; profile?: Profile; signInHref: string }) {
+function ChallengeDetail({ actor, id, profile }: { actor: Actor; id: string; profile: Profile }) {
   const [refresh, setRefresh] = useState(0)
   const result = useRequest<Challenge>(actor, '/challenges/' + encodeURIComponent(id), refresh)
-  const storage = 'studio.answer.' + (profile?.id ?? actor ?? 'visitor') + '.' + id
+  const storage = 'studio.answer.' + profile.id + '.' + id
   const [answer, setAnswer] = useState(() => localStorage.getItem(storage) ?? '')
+  const [tie, setTie] = useState<'left' | 'right'>()
   const [format, setFormat] = useState<'strategy' | 'examples'>('strategy')
   const [code, setCode] = useState(() => localStorage.getItem(storage + '.code') ?? starterCode)
   const [examples, setExamples] = useState<ReturnType<typeof runPublicExample>[]>()
@@ -127,7 +118,9 @@ function ChallengeDetail({ actor, id, profile, signInHref }: { actor: Actor; id:
     setError('')
     setStale(false)
     try {
-      const response = format === 'strategy' ? { strategy: readStrategy(code) } : {
+      if (challenge.sample && !tie) return
+      const response = challenge.sample ? { strategy: { order: 'ascending', tie } } :
+        format === 'strategy' ? { strategy: readStrategy(code) } : {
         answers: answer.trim().split(/\n/).map(parseIntegers),
       }
       if ('answers' in response && response.answers?.length !== challenge.cases?.length) {
@@ -171,7 +164,46 @@ function ChallengeDetail({ actor, id, profile, signInHref }: { actor: Actor; id:
           <p className="challenge-meta">Merge sort · {challenge.sample ? 'Sample challenge' : 'Revision ' + challenge.version}</p>
           <h1>{challenge.title}</h1>
         </header>
-        <div className="problem-workspace">
+        {challenge.sample ? (
+          <div className="sample-merge">
+            <section className="challenge-card" aria-labelledby="sample-merge-example">
+              <h2 id="sample-merge-example">How a merge works</h2>
+              <p>Merge sort joins two already sorted lists. Compare the first unused number in each list and move the smaller number to the output.</p>
+              <p>For example, with <code>[3, 8]</code> on the left and <code>[5, 9]</code> on the right, compare <strong>3</strong> and <strong>5</strong>. Move <strong>3</strong> first. The next comparison is <strong>8</strong> against <strong>5</strong>.</p>
+            </section>
+            <form className="challenge-card" onSubmit={event => void submit(event, challenge)}>
+              <fieldset className="sample-merge-question" disabled={busy}>
+                <legend>Which 2 should go first?</legend>
+                <dl className="sample-merge-lists">
+                  <div><dt>Left list</dt><dd><code>[<strong>2</strong>, 4]</code></dd></div>
+                  <div><dt>Right list</dt><dd><code>[<strong>2</strong>, 7]</code></dd></div>
+                </dl>
+                <p>Both lists start with 2. In the original array, the left 2 appeared before the right 2. Your merge should keep equal values in their original order.</p>
+                {(['left', 'right'] as const).map(side => (
+                  <label className="sample-merge-option" key={side}>
+                    <input type="radio" name="merge-tie" required checked={tie === side} onChange={() => {
+                      setTie(side)
+                      setReceipt(undefined)
+                      setError('')
+                    }} /> Take the 2 from the {side} list
+                  </label>
+                ))}
+              </fieldset>
+              <div className="sample-merge-actions">
+                <button className="practice-action" disabled={busy}>{busy ? 'Submitting…' : 'Submit answer'}</button>
+                {error && <p className="challenge-error" role="alert">{error}</p>}
+                {stale && <button type="button" className="text-action" onClick={() => { setRefresh(refresh + 1); setStale(false) }}>Load the current revision</button>}
+                {receipt && <div role="status">
+                  <p>{receipt.score === 100
+                    ? 'Correct. Taking the left 2 first keeps the two equal values in their original order.'
+                    : 'Try again. Taking the right 2 first would reverse the order of the two equal values.'}</p>
+                  <a href={'/practice/history/' + receipt.submission_id}>View saved result</a>
+                </div>}
+              </div>
+            </form>
+            <a className="text-action" href="/lessons/merge-sort#lesson-guide">Review the merge sort lesson <ArrowRight size={16} aria-hidden="true" /></a>
+          </div>
+        ) : <div className="problem-workspace">
           <section className="problem-panel" aria-labelledby="problem-description">
             <h2 id="problem-description">Problem</h2>
             <div className="problem-panel-body">
@@ -237,9 +269,8 @@ function ChallengeDetail({ actor, id, profile, signInHref }: { actor: Actor; id:
             </div>}
             <div className="problem-actions">
               {format === 'strategy' && <button type="button" className="problem-run" disabled={busy} onClick={() => runExamples(challenge)}>Run examples</button>}
-              {profile && (challenge.sample || profile.roles.includes('student')) ?
+              {profile.roles.includes('student') ?
                 <button className="practice-action" disabled={busy}>{busy ? 'Submitting…' : 'Submit answer'}</button> :
-                !profile ? <a className="text-action" href={signInHref}>Sign in to submit</a> :
                 <p className="challenge-note">A student role is required to submit answers.</p>}
             </div>
             <div className="problem-output" aria-label="Test results">
@@ -254,7 +285,7 @@ function ChallengeDetail({ actor, id, profile, signInHref }: { actor: Actor; id:
               {!receipt && !examples && !error && <p>Run the examples or submit an answer to see results here.</p>}
             </div>
           </form>
-        </div>
+        </div>}
         <PracticeResources actor={actor} path={'/publications/' + challenge.publication_id + '/resources'} />
         <ChallengeRankings actor={actor} id={challenge.id} />
       </>

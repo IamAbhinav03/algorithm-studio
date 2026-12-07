@@ -134,3 +134,30 @@
 .python-authoring { max-width: 780px; }
 .python-case { min-width: 0; border: 1px solid var(--rule); margin-block: 1rem; }
 @media (max-width: 760px) { .python-workspace { grid-template-columns: minmax(0, 1fr); } }
+
+.sample-merge { display: grid; gap: 16px; max-width: 47rem; }
+.sample-merge .challenge-card p { max-width: 58ch; }
+.sample-merge-question { border: 0; margin: 0; padding: 0; min-width: 0; }
+.sample-merge-question legend {
+  padding: 0;
+  font: 650 24px/1.15 var(--display);
+}
+.sample-merge-lists { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+.sample-merge-lists > div {
+  padding: 8px 14px;
+  border: 1px solid var(--rule);
+  border-radius: var(--control-radius);
+  background: var(--left);
+}
+.sample-merge-lists > div + div { background: var(--right); }
+.sample-merge-lists dt { font-size: 14px; }
+.sample-merge-lists dd { margin: 4px 0 0; }
+.sample-merge-option {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: var(--control-height);
+  width: fit-content;
+}
+.sample-merge-option input { margin: 0; accent-color: var(--action); }
+.sample-merge-actions { margin-top: 16px; }

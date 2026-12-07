@@ -182,6 +182,15 @@ test('a learner can share progress and admins can see a TA/TF request reason', a
   await page.getByLabel('Enable public profile').check()
   await page.getByRole('button', { name: 'Save sharing settings' }).click()
   await expect(page.getByRole('link', { name: 'Open public profile' })).toBeVisible()
+  for (const [upper, lower] of [
+    [page.getByLabel('Public display name'), page.getByLabel('Enable public profile')],
+    [page.getByLabel('Enable public profile'), page.getByRole('button', { name: 'Save sharing settings' })],
+    [page.getByLabel('Why would you like TA/TF access?'), page.getByRole('button', { name: 'Request TA/TF access' })],
+  ]) {
+    const upperBox = (await upper.boundingBox())!
+    const lowerBox = (await lower.boundingBox())!
+    expect(lowerBox.y - (upperBox.y + upperBox.height)).toBeGreaterThanOrEqual(12)
+  }
   await page.getByLabel('Why would you like TA/TF access?').fill('I can help review student practice and run study sessions.')
   await page.getByRole('button', { name: 'Request TA/TF access' }).click()
   await expect(page.getByText('Latest request: pending')).toBeVisible()
@@ -231,9 +240,23 @@ test('a signed-in teaching user can submit the sample challenge', async ({ page 
   await page.getByLabel('Local test role').selectOption('professor')
   const sample = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Merge sort: Which value goes first?' }) })
   await sample.getByRole('link', { name: 'Open challenge' }).click()
-  await expect(page.getByRole('region', { name: 'Example 1' })).toBeVisible()
-  await expect(page.getByText('[9, 0, 9, -1]', { exact: true })).toHaveCount(0)
-  await page.getByLabel('JavaScript comparison').fill('function takeLeft(left, right) { return left <= right; }')
+  await expect(page.getByRole('heading', { name: 'How a merge works' })).toBeVisible()
+  await expect(page.getByRole('textbox', { name: 'JavaScript comparison' })).toHaveCount(0)
+  await page.getByRole('radio', { name: 'Take the 2 from the right list' }).check()
   await page.getByRole('button', { name: 'Submit answer' }).click()
-  await expect(page.getByText('Local practice score: 100%')).toBeVisible()
+  await expect(page.getByRole('status')).toContainText('reverse the order')
+  await page.getByRole('radio', { name: 'Take the 2 from the left list' }).check()
+  await page.getByRole('button', { name: 'Submit answer' }).click()
+  await expect(page.getByRole('status')).toContainText('Correct.')
+  await page.getByRole('link', { name: 'View saved result' }).click()
+  await expect(page.getByRole('heading', { name: 'Score 100%' })).toBeVisible()
+})
+
+test('signed-out visitors cannot open challenges from navigation or direct links', async ({ page }) => {
+  await page.route('**/api/auth/methods', route => route.fulfill({ json: { google: true, fixtures: false, test_login: false } }))
+  await page.goto('/')
+  await expect(page.getByRole('link', { name: /^(Challenges|Try a challenge)$/ })).toHaveCount(0)
+  await page.goto('/challenges/1')
+  await expect(page.getByRole('link', { name: 'Sign in to view challenges' })).toHaveAttribute('href', '/sign-in?next=%2Fchallenges%2F1')
+  await expect(page.getByRole('heading', { name: 'Sort a small array' })).toHaveCount(0)
 })
