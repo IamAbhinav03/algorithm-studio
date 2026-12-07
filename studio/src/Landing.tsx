@@ -47,7 +47,7 @@ function StructuresIllustration() {
   )
 }
 
-export function Landing() {
+export function Landing({ signedIn }: { signedIn: boolean }) {
   return (
     <div className="home">
       <section className="home-hero" aria-labelledby="home-heading">
@@ -68,7 +68,7 @@ export function Landing() {
         <div className="home-how-copy">
           <p><strong>Explore.</strong> Step through worked examples and rewind to see why a value moved, a table cell changed, or a branch was skipped.</p>
           <p><strong>Experiment.</strong> Change the input to see which decisions change with it.</p>
-          <p><strong>Practise.</strong> <a href="/challenges">Try a challenge</a> and see whether your answer holds up on another input.</p>
+          <p><strong>Practise.</strong> {signedIn ? <a href="/challenges">Try a challenge</a> : 'Sign in to try a challenge'} and see whether your answer holds up on another input.</p>
         </div>
       </section>
 

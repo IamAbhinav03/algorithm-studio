@@ -120,16 +120,18 @@ def publish(challenge_id: UUID, body: Version, identity: Identity = Depends(requ
 
 
 @router.get('/python/challenges')
-def catalogue():
+def catalogue(identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
+        actor(cur, identity)
         cur.execute("SELECT id,published->>'title' AS title FROM python_challenges "
                     "WHERE published IS NOT NULL ORDER BY title,id")
         return {'items': cur.fetchall()}
 
 
 @router.get('/python/challenges/{challenge_id}')
-def detail(challenge_id: UUID):
+def detail(challenge_id: UUID, identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
+        actor(cur, identity)
         cur.execute('SELECT published,published_revision FROM python_challenges WHERE id=%s AND published IS NOT NULL',
                     (challenge_id,))
         row = cur.fetchone()

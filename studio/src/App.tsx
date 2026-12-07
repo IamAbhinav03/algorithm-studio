@@ -17,7 +17,7 @@ import { Fractional } from './Fractional'
 import { MatrixChain } from './MatrixChain'
 import { KnapsackBnb } from './KnapsackBnb'
 import { TravellingSalesperson } from './TravellingSalesperson'
-import { canRequestTeachingAccess, canTeach, fixtureActors, request, type Actor, type AuthMethods, type Profile } from './challenge-api'
+import { canRequestTeachingAccess, canTeach, fixtureActors, request, RequestError, type Actor, type AuthMethods, type FixtureActor, type Profile } from './challenge-api'
 import './shell.css'
 
 const lessonPath = '/lessons/merge-sort'
@@ -43,14 +43,15 @@ export function App() {
   const path = window.location.pathname.replace(/\/+$/, '') || '/'
   const [profile, setProfile] = useState<Profile>()
   const [signOutError, setSignOutError] = useState(false)
-  const [actor, setActor] = useState<Actor>(null)
+  const [actor, setActor] = useState<Actor>()
+  const [authState, setAuthState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const recorded = useRef(false)
   const publicId = path.match(/^\/profiles\/([^/]+)$/)?.[1]
   const pythonRoute = /^\/(?:challenges\/python|practice\/teaching\/python)(?:\/[^/]+)?$/.test(path)
   const profileRoute = path === '/profile' || !!publicId
   const lesson = lessonRoutes.get(path)
   const LessonPage = lesson?.Page
-  const practicePage = /^\/challenges(?:\/[^/]+)?$/.test(path) || /^\/practice\/(?:history(?:\/[^/]+)?|teaching(?:\/.*)?|access)$/.test(path)
+  const practicePage = pythonRoute || /^\/challenges(?:\/[^/]+)?$/.test(path) || /^\/practice\/(?:history(?:\/[^/]+)?|teaching(?:\/.*)?|access)$/.test(path)
 
   useEffect(() => {
     document.title = lesson ? lesson.title + ' · Algorithm Studio' : titles[path] ?? (profileRoute ? 'Profile · Algorithm Studio' : pythonRoute ? 'Python challenges · Algorithm Studio' : practicePage ? 'Practice · Algorithm Studio' : 'Page not found · Algorithm Studio')
@@ -59,23 +60,42 @@ export function App() {
   useEffect(() => {
     let active = true
     request<AuthMethods>(null, '/auth/methods').then(methods => {
-      if (!active || !methods.fixtures) return
-      const fixture = fixtureActors.find(id => id === sessionStorage.getItem('studio.practice-actor'))
-      if (fixture) setActor(fixture)
-    }, () => {})
+      if (!active) return
+      const fixture = methods.fixtures && fixtureActors.find(id => id === sessionStorage.getItem('studio.practice-actor'))
+      setActor(fixture || (methods.fixtures && practicePage ? 'student' : null))
+    }, () => { if (active) setActor(null) })
     return () => { active = false }
-  }, [])
+  }, [practicePage])
 
   useEffect(() => {
+    if (actor === undefined) return
     let active = true
-    request<Profile>(actor, '/me').then(user => { if (active) setProfile(user) }, () => {})
+    request<Profile>(actor, '/me').then(
+      user => {
+        if (!active) return
+        setProfile(user)
+        setAuthState('ready')
+      },
+      failure => {
+        if (!active) return
+        setProfile(undefined)
+        setAuthState(failure instanceof RequestError && failure.status === 401 ? 'ready' : 'failed')
+      },
+    )
     return () => { active = false }
   }, [actor])
+
+  function selectFixture(fixture: FixtureActor) {
+    sessionStorage.setItem('studio.practice-actor', fixture)
+    setAuthState('loading')
+    setProfile(undefined)
+    setActor(fixture)
+  }
 
   function recordInteraction(target: EventTarget) {
     if (!profile || recorded.current || !(target instanceof Element) || !target.closest('button, input, select')) return
     recorded.current = true
-    void request(actor, '/learning/' + path.split('/').at(-1), 'POST').catch(() => { recorded.current = false })
+    void request(actor ?? null, '/learning/' + path.split('/').at(-1), 'POST').catch(() => { recorded.current = false })
   }
 
   async function signOut() {
@@ -98,7 +118,7 @@ export function App() {
           </a>
           <nav aria-label="Main navigation" className="site-nav">
             <a href="/lessons" aria-current={path === '/lessons' ? 'page' : undefined}>Lessons</a>
-            <a href="/challenges" aria-current={path.startsWith('/challenges') ? 'page' : undefined}>Challenges</a>
+            {profile && <a href="/challenges" aria-current={path.startsWith('/challenges') ? 'page' : undefined}>Challenges</a>}
             {(path === lessonPath || path === '/lessons/activity-selection') && <a className="shell-jump" href="#run-heading">Jump to full run <ArrowDownRight size={14} aria-hidden="true" /></a>}
             {profile ? (
               <div className="demo-session">
@@ -121,9 +141,19 @@ export function App() {
       </header>
 
       <main id="main-content" tabIndex={-1}>
-        {path === '/' ? <Landing /> : path === '/lessons' ? <Catalogue /> : path === '/compare' ? <Comparison /> : LessonPage && lesson ? <><LessonGuide path={path} /><div onClickCapture={event => recordInteraction(event.target)} onChangeCapture={event => recordInteraction(event.target)}><LessonPage /></div><LessonQuestions path={path} onAnswer={(question, choice) => {
-          if (profile) void request(actor, '/learning/' + path.split('/').at(-1) + '/answer', 'POST', { question, choice }).catch(() => {})
-        }} /></> : pythonRoute ? <PythonChallenges key={path} path={path} actor={actor} account={profile} /> : profileRoute ? <LearningProfile key={path + String(actor)} publicId={publicId} account={profile} actor={actor} /> : practicePage ? <ChallengeWorkspace path={path} /> : path === '/sign-in' ? (
+        {path === '/' ? <Landing signedIn={!!profile} /> : path === '/lessons' ? <Catalogue /> : path === '/compare' ? <Comparison /> : LessonPage && lesson ? <><LessonGuide path={path} /><div onClickCapture={event => recordInteraction(event.target)} onChangeCapture={event => recordInteraction(event.target)}><LessonPage /></div><LessonQuestions path={path} onAnswer={(question, choice) => {
+          if (profile) void request(actor ?? null, '/learning/' + path.split('/').at(-1) + '/answer', 'POST', { question, choice }).catch(() => {})
+        }} /></> : practicePage ? (
+          profile ? (pythonRoute
+            ? <PythonChallenges key={path} path={path} actor={actor ?? null} account={profile} />
+            : <ChallengeWorkspace path={path} actor={actor ?? null} profile={profile} onFixtureChange={selectFixture} />)
+          : <section className="shell challenge-workspace">
+            <h1>Challenges</h1>
+            {authState === 'loading' ? <p role="status">Checking sign-in…</p> : authState === 'failed'
+              ? <p role="alert">Could not check sign-in. Refresh the page to try again.</p>
+              : <a className="practice-action" href={'/sign-in?' + new URLSearchParams({ next: path })}>Sign in to view challenges</a>}
+          </section>
+        ) : profileRoute ? <LearningProfile key={path + String(actor)} publicId={publicId} account={profile} actor={actor ?? null} /> : path === '/sign-in' ? (
           <SignIn />
         ) : (
           <section className="shell missing-page">
@@ -140,7 +170,7 @@ export function App() {
           </div>
           <nav aria-label="Footer navigation">
             <a href="/lessons">Lessons</a>
-            <a href="/challenges">Challenges</a>
+            {profile && <a href="/challenges">Challenges</a>}
             <a href="/#how">How it works</a>
           </nav>
         </div>

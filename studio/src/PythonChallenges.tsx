@@ -41,7 +41,7 @@ export function PythonChallenges({ path, actor, account }: { path: string; actor
     </nav>
     {staff ? allowed ? suffix ? <Author actor={actor} id={suffix === 'new' ? undefined : suffix} /> : <Directory actor={actor} staff />
       : <><h1>Python authoring</h1><p>Teaching access is required.</p></>
-      : suffix ? <Solve actor={actor} id={suffix} account={account} /> : <Directory actor={null} />}
+      : suffix ? <Solve actor={actor} id={suffix} account={account} /> : <Directory actor={actor} />}
   </section>
 }
 
@@ -135,7 +135,7 @@ function EditDraft({ actor, initial }: { actor: Actor; initial?: Draft }) {
 }
 
 function Solve({ actor, id, account }: { actor: Actor; id: string; account?: Profile }) {
-  const { data, error } = useResource<Challenge>(null, '/python/challenges/' + encodeURIComponent(id))
+  const { data, error } = useResource<Challenge>(actor, '/python/challenges/' + encodeURIComponent(id))
   if (!data) return error ? <p role="alert">{error}</p> : <p role="status">Loading problem…</p>
   return <SubmissionWorkspace actor={actor} problem={data} student={!!account?.roles.includes('student')} />
 }

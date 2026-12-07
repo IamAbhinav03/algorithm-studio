@@ -53,4 +53,4 @@ The browser suite starts a Vite server and expects the local fixture API to be r
 
 ## Production
 
-Azure App Service serves the React build and API at one HTTPS address. PostgreSQL, PDF storage and Key Vault are private. `/_release` identifies the deployed commit, `/health` checks the process, and `/api/challenges` checks the public catalogue and its database connection. See the [Azure release instructions](infra/azure/README.md) for packaging and smoke checks.
+Azure App Service serves the React build and API at one HTTPS address. PostgreSQL, PDF storage and Key Vault are private. `/_release` identifies the deployed commit, `/health` checks the process, and a signed-in request to `/api/challenges` checks the catalogue and its database connection. See the [Azure release instructions](infra/azure/README.md) for packaging and smoke checks.

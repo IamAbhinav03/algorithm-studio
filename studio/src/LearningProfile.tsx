@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { canRequestTeachingAccess, request, RequestError, type Actor, type Profile } from './challenge-api'
 import { lessons } from './lesson-catalogue'
+import './learning-profile.css'
 
 type Progress = { display_name: string | null; lessons: string[]; quizzes_solved: number; challenges: number; streak: number }
 type OwnProgress = Progress & { id: string; visible: boolean }
@@ -33,7 +34,7 @@ export function RoleRequestForm({ actor }: { actor: Actor }) {
   return <section className="challenge-card practice-extra">
     <h2 id="teaching-access" tabIndex={-1} ref={heading}>TA/TF access</h2>
     {status && <p role="status">Latest request: {status}</p>}
-    {status !== 'pending' && status !== 'approved' && <form onSubmit={async event => {
+    {status !== 'pending' && status !== 'approved' && <form className="profile-form" onSubmit={async event => {
       event.preventDefault()
       setBusy(true)
       setError('')
@@ -46,9 +47,12 @@ export function RoleRequestForm({ actor }: { actor: Actor }) {
       } finally { setBusy(false) }
     }}>
       <label className="challenge-field">Why would you like TA/TF access?
-        <textarea value={reason} onChange={event => setReason(event.target.value)} minLength={20} maxLength={1000} required />
+        <textarea value={reason} onChange={event => setReason(event.target.value)} minLength={20} maxLength={1000} aria-describedby="teaching-access-help" required />
       </label>
-      <button type="submit" className="practice-action" disabled={busy || reason.trim().length < 20}>Request TA/TF access</button>
+      <p id="teaching-access-help" className="profile-form-help">Write at least 20 characters about how you’d help students.</p>
+      <div className="profile-form-actions">
+        <button type="submit" className="practice-action" disabled={busy || reason.trim().length < 20}>{busy ? 'Sending…' : 'Request TA/TF access'}</button>
+      </div>
     </form>}
     {error && <p role="alert">{error}</p>}
   </section>
@@ -106,7 +110,7 @@ export function LearningProfile({ publicId, account, actor }: { publicId?: strin
     </section>
     {own && <>
       <p className="challenge-note">Use a visualizer, solve a question or submit a challenge to keep your streak going. Days follow Ashoka campus time.</p>
-      <form className="challenge-card practice-extra" onSubmit={async event => {
+      <form className="challenge-card practice-extra profile-form" onSubmit={async event => {
         event.preventDefault()
         setBusy(true)
         setNotice('')
@@ -120,8 +124,8 @@ export function LearningProfile({ publicId, account, actor }: { publicId?: strin
         <h2>Sharing</h2>
         <p>Sharing publishes your display name, the lesson list and the four totals above.</p>
         <label className="challenge-field">Public display name<input value={displayName} maxLength={48} onChange={event => setDisplayName(event.target.value)} /></label>
-        <label><input type="checkbox" checked={visible} onChange={event => setVisible(event.target.checked)} /> Enable public profile</label>
-        <div className="practice-actions"><button className="practice-action" disabled={busy}>Save sharing settings</button>
+        <label className="profile-form-checkbox"><input type="checkbox" checked={visible} onChange={event => setVisible(event.target.checked)} /> Enable public profile</label>
+        <div className="profile-form-actions"><button className="practice-action" disabled={busy}>{busy ? 'Saving…' : 'Save sharing settings'}</button>
           {own.visible && <a href={'/profiles/' + encodeURIComponent(own.id)}>Open public profile</a>}
         </div>
         {notice && <p role="status">{notice}</p>}
