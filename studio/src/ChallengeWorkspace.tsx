@@ -102,7 +102,6 @@ function ChallengeDetail({ actor, id, profile }: { actor: Actor; id: string; pro
   const result = useRequest<Challenge>(actor, '/challenges/' + encodeURIComponent(id), refresh)
   const storage = 'studio.answer.' + profile.id + '.' + id
   const [answer, setAnswer] = useState(() => localStorage.getItem(storage) ?? '')
-  const [tie, setTie] = useState<'left' | 'right'>()
   const [format, setFormat] = useState<'strategy' | 'examples'>('strategy')
   const [code, setCode] = useState(() => localStorage.getItem(storage + '.code') ?? starterCode)
   const [examples, setExamples] = useState<ReturnType<typeof runPublicExample>[]>()
@@ -118,9 +117,7 @@ function ChallengeDetail({ actor, id, profile }: { actor: Actor; id: string; pro
     setError('')
     setStale(false)
     try {
-      if (challenge.sample && !tie) return
-      const response = challenge.sample ? { strategy: { order: 'ascending', tie } } :
-        format === 'strategy' ? { strategy: readStrategy(code) } : {
+      const response = format === 'strategy' ? { strategy: readStrategy(code) } : {
         answers: answer.trim().split(/\n/).map(parseIntegers),
       }
       if ('answers' in response && response.answers?.length !== challenge.cases?.length) {
@@ -164,51 +161,24 @@ function ChallengeDetail({ actor, id, profile }: { actor: Actor; id: string; pro
           <p className="challenge-meta">Merge sort · {challenge.sample ? 'Sample challenge' : 'Revision ' + challenge.version}</p>
           <h1>{challenge.title}</h1>
         </header>
-        {challenge.sample ? (
-          <div className="sample-merge">
-            <section className="challenge-card" aria-labelledby="sample-merge-example">
-              <h2 id="sample-merge-example">How a merge works</h2>
-              <p>Merge sort joins two already sorted lists. Compare the first unused number in each list and move the smaller number to the output.</p>
-              <p>For example, with <code>[3, 8]</code> on the left and <code>[5, 9]</code> on the right, compare <strong>3</strong> and <strong>5</strong>. Move <strong>3</strong> first. The next comparison is <strong>8</strong> against <strong>5</strong>.</p>
-            </section>
-            <form className="challenge-card" onSubmit={event => void submit(event, challenge)}>
-              <fieldset className="sample-merge-question" disabled={busy}>
-                <legend>Which 2 should go first?</legend>
+        <div className="problem-workspace">
+          <section className="problem-panel" aria-labelledby="problem-description">
+            <h2 id="problem-description">Problem</h2>
+            <div className="problem-panel-body">
+              {challenge.sample ? <>
+                <p className="problem-description">Complete <code>takeLeft(left, right)</code>. Return <code>true</code> to take the first unused number from the left list, or <code>false</code> to take it from the right.</p>
+                <h3>How a merge works</h3>
+                <p>With <code>[3, 8]</code> on the left and <code>[5, 9]</code> on the right, compare <strong>3</strong> and <strong>5</strong>. Move <strong>3</strong> to the output. Then compare <strong>8</strong> and <strong>5</strong>.</p>
+                <h3>What if both numbers are 2?</h3>
                 <dl className="sample-merge-lists">
                   <div><dt>Left list</dt><dd><code>[<strong>2</strong>, 4]</code></dd></div>
                   <div><dt>Right list</dt><dd><code>[<strong>2</strong>, 7]</code></dd></div>
                 </dl>
-                <p>Both lists start with 2. In the original array, the left 2 appeared before the right 2. Your merge should keep equal values in their original order.</p>
-                {(['left', 'right'] as const).map(side => (
-                  <label className="sample-merge-option" key={side}>
-                    <input type="radio" name="merge-tie" required checked={tie === side} onChange={() => {
-                      setTie(side)
-                      setReceipt(undefined)
-                      setError('')
-                    }} /> Take the 2 from the {side} list
-                  </label>
-                ))}
-              </fieldset>
-              <div className="sample-merge-actions">
-                <button className="practice-action" disabled={busy}>{busy ? 'Submitting…' : 'Submit answer'}</button>
-                {error && <p className="challenge-error" role="alert">{error}</p>}
-                {stale && <button type="button" className="text-action" onClick={() => { setRefresh(refresh + 1); setStale(false) }}>Load the current revision</button>}
-                {receipt && <div role="status">
-                  <p>{receipt.score === 100
-                    ? 'Correct. Taking the left 2 first keeps the two equal values in their original order.'
-                    : 'Try again. Taking the right 2 first would reverse the order of the two equal values.'}</p>
-                  <a href={'/practice/history/' + receipt.submission_id}>View saved result</a>
-                </div>}
-              </div>
-            </form>
-            <a className="text-action" href="/lessons/merge-sort#lesson-guide">Review the merge sort lesson <ArrowRight size={16} aria-hidden="true" /></a>
-          </div>
-        ) : <div className="problem-workspace">
-          <section className="problem-panel" aria-labelledby="problem-description">
-            <h2 id="problem-description">Problem</h2>
-            <div className="problem-panel-body">
-              <p className="problem-description">{challenge.description}</p>
-              <p>Complete the comparison used during a merge. Given the front value from each sorted half, return true to take the left value and false to take the right. The finished array should be in ascending order and keep the original order of equal values.</p>
+                <p>The left 2 appeared earlier in the original array. Write one comparison that sorts from smallest to largest and keeps equal values in their original order.</p>
+              </> : <>
+                <p className="problem-description">{challenge.description}</p>
+                <p>Complete the comparison used during a merge. Given the front value from each sorted half, return true to take the left value and false to take the right. The finished array should be in ascending order and keep the original order of equal values.</p>
+              </>}
               <h3>Examples</h3>
               {challenge.cases?.map((entry, index) => (
                 <section className="problem-example" key={index} aria-label={'Example ' + (index + 1)}>
@@ -218,9 +188,9 @@ function ChallengeDetail({ actor, id, profile }: { actor: Actor; id: string; pro
                   {new Set(entry.input).size < entry.input.length && <p>Equal values appear in the same order they appeared in the input.</p>}
                 </section>
               ))}
-              <h3>Editor contract</h3>
+              <h3>What to write</h3>
               <ul><li>Each test array has up to 100 integers. <code>left</code> and <code>right</code> are the values being compared.</li>
-                <li>Return a single comparison of the form <code>left OP right</code>.</li>
+                <li>Put one operator between <code>left</code> and <code>right</code>: <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, or <code>&gt;=</code>.</li>
                 <li>The checker supplies the split and merge and tests the comparison on whole arrays.</li></ul>
               <a className="text-action" href="/lessons/merge-sort#lesson-guide">Review Merge Sort <ArrowRight size={16} aria-hidden="true" /></a>
             </div>
@@ -229,7 +199,7 @@ function ChallengeDetail({ actor, id, profile }: { actor: Actor; id: string; pro
           <form className="problem-editor" onSubmit={event => void submit(event, challenge)}>
             <div className="problem-editor-header">
               <h2>Your solution</h2>
-              <label>Answer format
+              {!challenge.sample && <label>Answer format
                 <select value={format} onChange={event => {
                   setFormat(event.target.value === 'examples' ? 'examples' : 'strategy')
                   setError('')
@@ -237,23 +207,24 @@ function ChallengeDetail({ actor, id, profile }: { actor: Actor; id: string; pro
                   <option value="strategy">Merge comparison</option>
                   <option value="examples">Public examples</option>
                 </select>
-              </label>
+              </label>}
             </div>
             {format === 'strategy' ? <>
               <div className="problem-code-label"><label htmlFor="merge-code">JavaScript comparison</label>
-                <button type="button" className="text-action" onClick={() => {
-                  setCode(starterCode); setError(''); setExamples(undefined)
+                <button type="button" className="text-action" disabled={busy} onClick={() => {
+                  setCode(starterCode); setError(''); setExamples(undefined); setReceipt(undefined)
                   localStorage.setItem(storage + '.code', starterCode)
                 }}>Reset code</button>
               </div>
               <div className="problem-code">
                 <pre ref={codeLines} aria-hidden="true">{code.split('\n').map((_, index) => index + 1).join('\n')}</pre>
-                <textarea id="merge-code" value={code} maxLength={2000} spellCheck={false} autoCapitalize="off" autoComplete="off" wrap="off"
+                <textarea id="merge-code" value={code} readOnly={busy} maxLength={2000} spellCheck={false} autoCapitalize="off" autoComplete="off" wrap="off"
                   aria-describedby="code-help" onScroll={event => { if (codeLines.current) codeLines.current.scrollTop = event.currentTarget.scrollTop }}
                   onChange={event => {
                     setCode(event.target.value)
                     setError('')
                     setExamples(undefined)
+                    setReceipt(undefined)
                     localStorage.setItem(storage + '.code', event.target.value)
                   }} />
               </div>
@@ -269,7 +240,7 @@ function ChallengeDetail({ actor, id, profile }: { actor: Actor; id: string; pro
             </div>}
             <div className="problem-actions">
               {format === 'strategy' && <button type="button" className="problem-run" disabled={busy} onClick={() => runExamples(challenge)}>Run examples</button>}
-              {profile.roles.includes('student') ?
+              {(challenge.sample || profile.roles.includes('student')) ?
                 <button className="practice-action" disabled={busy}>{busy ? 'Submitting…' : 'Submit answer'}</button> :
                 <p className="challenge-note">A student role is required to submit answers.</p>}
             </div>
@@ -285,7 +256,7 @@ function ChallengeDetail({ actor, id, profile }: { actor: Actor; id: string; pro
               {!receipt && !examples && !error && <p>Run the examples or submit an answer to see results here.</p>}
             </div>
           </form>
-        </div>}
+        </div>
         <PracticeResources actor={actor} path={'/publications/' + challenge.publication_id + '/resources'} />
         <ChallengeRankings actor={actor} id={challenge.id} />
       </>
