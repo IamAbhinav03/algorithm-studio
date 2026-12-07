@@ -18,7 +18,6 @@ def test_real_sandbox_verdict(source, expected):
     assert run_case(source, '3\n') == expected
 
 
-def test_grade_scores_aggregate_without_publishing_cases(monkeypatch):
-    monkeypatch.setattr('app.judge_runner.run_case', lambda _, data: ('completed', data))
+def test_grade_scores_aggregate_without_publishing_cases():
     cases = [{'stdin': '2\n', 'expected': '2'}, {'stdin': '3\n', 'expected': '4'}]
-    assert grade('test source', cases) == ('wrong_answer', 50)
+    assert grade('test source', cases, run=lambda _, data: ('completed', data)) == ('wrong_answer', 50)

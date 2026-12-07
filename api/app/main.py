@@ -13,6 +13,7 @@ from .auth import Identity, actor, request_identity, router as auth_router
 
 from .profiles import record_learning_day, router as profile_router
 from .publish_sample import SAMPLE_OWNER_ID
+from .publish_python_sample import SAMPLE_ID
 from .python_challenges import router as python_router
 from .resource_files import delete_pdf, download_pdf, save_pdf
 
@@ -84,6 +85,7 @@ def public_out(row, detail=False):
     result = {'id':row['challenge_id'], 'publication_id':row['id'], 'version':row['version'], 'title':content['title'], 'description':content['description'], 'template':content['template']}
     if row['owner_id'] == SAMPLE_OWNER_ID:
         result['sample'] = True
+        result['replacement'] = f'/challenges/python/{SAMPLE_ID}'
     if detail: result['cases'] = [c for c in content['cases'] if c['public']]
     return result
 

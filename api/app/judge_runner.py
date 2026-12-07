@@ -70,12 +70,14 @@ def communicate_bounded(process, data, seconds):
     return 'completed', stdout.decode('utf-8', errors='replace')
 
 
-def run_case(source, stdin):
-    name = 'astudio-judge-' + uuid4().hex
+def run_case(source, stdin, *, slot=None):
+    name = f'astudio-judge-slot-{slot}' if slot else 'astudio-judge-' + uuid4().hex
     image = os.getenv('STUDIO_JUDGE_IMAGE', IMAGE)
     runtime = os.getenv('STUDIO_JUDGE_RUNTIME')
     runtime_args = ['--runtime', runtime] if runtime else []
     try:
+        if slot and docker('ps', '-aq', '--filter', f'name=^/{name}$').stdout.strip():
+            docker('rm', '-f', name)
         docker('create', '--name', name, '--label', 'algorithm-studio.judge=true', '--pull', 'never',
                '--interactive', '--network', 'none', '--read-only', '--ipc', 'none',
                '--cap-drop', 'ALL', '--security-opt', 'no-new-privileges',
@@ -109,17 +111,23 @@ def run_case(source, stdin):
             pass
 
 
-def grade(source, cases):
+def grade(source, cases, *, run=run_case, examples=None):
     passed = 0
     verdict = 'accepted'
     for case in cases:
-        status, output = run_case(source, case['stdin'])
+        status, output = run(source, case['stdin'])
+        matches = status == 'completed' and output.split() == case['expected'].split()
+        if examples is not None:
+            examples.append({
+                'status': ('accepted' if matches else 'wrong_answer') if status == 'completed' else status,
+                'output': output,
+            })
         if status == 'judge_error':
             return status, None
         if status != 'completed':
             verdict = status
             break
-        if output.split() == case['expected'].split():
+        if matches:
             passed += 1
         elif verdict == 'accepted':
             verdict = 'wrong_answer'

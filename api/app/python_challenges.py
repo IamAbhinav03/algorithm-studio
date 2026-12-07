@@ -1,5 +1,5 @@
 import os
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 from .auth import Identity, actor, request_identity
 from .db import connect
 from .profiles import record_learning_day
+from .publish_python_sample import SAMPLE_ID
 
 
 def require_judge():
@@ -16,9 +17,9 @@ def require_judge():
         raise HTTPException(404, 'Python challenges are currently unavailable')
 
 
-router = APIRouter(prefix='/api', dependencies=[Depends(require_judge)])
+router = APIRouter(prefix='/api')
 teaching_roles = {'ta', 'professor', 'admin'}
-summary_fields = 'id,challenge_id,revision,status,score'
+summary_fields = 'id,challenge_id,revision,status,score,mode,example_results'
 
 
 class TestCase(BaseModel):
@@ -42,6 +43,7 @@ class Version(BaseModel):
 class SubmissionBody(Version):
     id: UUID
     source: str = Field(min_length=1, max_length=8192)
+    mode: Literal['submit', 'examples'] = 'submit'
 
 
 def staff(cur, identity):
@@ -66,7 +68,7 @@ def draft_view(row):
 
 @router.get('/python/status')
 def judge_status():
-    return {'available': True}
+    return {'available': os.getenv('STUDIO_ENABLE_PYTHON_JUDGE') == 'true'}
 
 
 @router.get('/staff/python')
@@ -139,21 +141,21 @@ def detail(challenge_id: UUID, identity: Identity = Depends(request_identity)):
         raise HTTPException(404, 'Challenge not found')
     published = row['published']
     return {'id': challenge_id, 'revision': row['published_revision'], 'title': published['title'],
-            'statement': published['statement'], 'draft_code': published['draft_code'],
+            'sample': challenge_id == SAMPLE_ID, 'statement': published['statement'], 'draft_code': published['draft_code'],
             'examples': [case for case in published['cases'] if case['public']]}
 
 
-@router.post('/python/challenges/{challenge_id}/submissions', status_code=202)
+@router.post('/python/challenges/{challenge_id}/submissions', status_code=202, dependencies=[Depends(require_judge)])
 def submit(challenge_id: UUID, body: SubmissionBody, identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
         user = actor(cur, identity)
-        if 'student' not in user['roles']:
+        if 'student' not in user['roles'] and challenge_id != SAMPLE_ID:
             raise HTTPException(403, 'Student access is required')
         cur.execute("SELECT pg_advisory_xact_lock(hashtext('algorithm-studio-python-queue'))")
         cur.execute('SELECT * FROM python_submissions WHERE user_id=%s AND id=%s', (user['id'], body.id))
         existing = cur.fetchone()
         if existing:
-            if (existing['source'], existing['challenge_id'], existing['revision']) != (body.source, challenge_id, body.revision):
+            if (existing['source'], existing['challenge_id'], existing['revision'], existing['mode']) != (body.source, challenge_id, body.revision, body.mode):
                 raise HTTPException(409, 'Submission ID is already in use')
             return {key: existing[key] for key in summary_fields.split(',')}
         cur.execute("SELECT count(*) AS total,count(*) FILTER (WHERE user_id=%s) AS mine "
@@ -167,11 +169,15 @@ def submit(challenge_id: UUID, body: SubmissionBody, identity: Identity = Depend
             raise HTTPException(404, 'Challenge not found')
         if row['published_revision'] != body.revision:
             raise HTTPException(409, 'The challenge was updated. Reload and submit against the new examples')
-        cur.execute('INSERT INTO python_submissions(id,user_id,challenge_id,revision,source,cases) '
-                    f'VALUES (%s,%s,%s,%s,%s,%s) RETURNING {summary_fields}',
-                    (body.id, user['id'], challenge_id, body.revision, body.source, Jsonb(row['published']['cases'])))
+        cases = row['published']['cases']
+        if body.mode == 'examples':
+            cases = [case for case in cases if case['public']]
+        cur.execute('INSERT INTO python_submissions(id,user_id,challenge_id,revision,source,cases,mode) '
+                    f'VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING {summary_fields}',
+                    (body.id, user['id'], challenge_id, body.revision, body.source, Jsonb(cases), body.mode))
         item = cur.fetchone()
-        record_learning_day(cur, user['id'])
+        if body.mode == 'submit':
+            record_learning_day(cur, user['id'])
         return item
 
 
@@ -191,6 +197,6 @@ def submission(submission_id: UUID, identity: Identity = Depends(request_identit
 def previous_submissions(challenge_id: UUID, identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
         user = actor(cur, identity)
-        cur.execute(f'SELECT {summary_fields} FROM python_submissions WHERE challenge_id=%s AND user_id=%s '
+        cur.execute(f"SELECT {summary_fields} FROM python_submissions WHERE challenge_id=%s AND user_id=%s AND mode='submit' "
                     'ORDER BY created_at DESC LIMIT 20', (challenge_id, user['id']))
         return {'items': cur.fetchall()}

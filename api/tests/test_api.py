@@ -311,7 +311,7 @@ def test_python_queue_is_private_versioned_and_idempotent(client, monkeypatch):
 
     student = {'X-Studio-Actor': 'student'}
     staff = {'X-Studio-Actor': 'professor'}
-    assert client.get('/api/python/challenges').status_code == 404
+    assert client.get('/api/python/status').json() == {'available': False}
     monkeypatch.setenv('STUDIO_ENABLE_PYTHON_JUDGE', 'true')
     draft = {'title': 'Double', 'statement': 'Read an integer and print double its value.',
              'cases': [{'stdin':'3\n','expected':'6','public':True},

@@ -32,7 +32,7 @@ test('merge can rewind and both comparison pairs agree on worked examples', asyn
 })
 
 test('strategy result survives refresh and a different student cannot access it', async ({ page }) => {
-  await page.goto('/challenges')
+  await page.goto('/challenges/structured')
   await page.getByRole('link', { name: 'Open challenge' }).first().click()
   await expect(page.getByRole('heading', { name: 'Sort a small array' })).toBeVisible()
   await page.getByRole('button', { name: 'Run examples' }).click()
@@ -67,7 +67,7 @@ test('matrix, search and catalogue fit a 320px reduced-motion viewport', async (
 
 test('staff saves and publishes a challenge, and the student sees only the public case', async ({ page }) => {
   const title = 'Browser test ' + Date.now()
-  await page.goto('/challenges')
+  await page.goto('/challenges/structured')
   await page.getByLabel('Local test role').selectOption('professor')
   await page.getByRole('link', { name: 'Teaching' }).click()
   await page.getByRole('link', { name: 'New challenge' }).click()
@@ -87,7 +87,7 @@ test('staff saves and publishes a challenge, and the student sees only the publi
   await expect(page.getByText('Revision 1 is now published. Students will see this version.')).toBeVisible()
 
   await page.getByLabel('Local test role').selectOption('student')
-  await page.getByRole('navigation', { name: 'Practice workspace' }).getByRole('link', { name: 'Challenges', exact: true }).click()
+  await page.getByRole('navigation', { name: 'Practice workspace' }).getByRole('link', { name: 'Comparison exercises', exact: true }).click()
   await page.getByLabel('Search challenges').fill(title)
   await page.getByRole('link', { name: 'Open challenge' }).click()
   await expect(page.getByRole('heading', { name: title })).toBeVisible()
@@ -200,7 +200,7 @@ test('a learner can share progress and admins can see a TA/TF request reason', a
   await page.goto('/challenges')
   await page.getByLabel('Local test role').selectOption('admin')
   await mainNavigation.getByRole('link', { name: 'Challenges', exact: true }).click()
-  await expect(accountActions.getByRole('link', { name: 'Manage challenges' })).toHaveAttribute('href', '/practice/teaching')
+  await expect(accountActions.getByRole('link', { name: 'Manage challenges' })).toHaveAttribute('href', '/practice/teaching/python')
   await expect(accountActions.getByRole('link', { name: 'Request TA/TF access' })).toHaveCount(0)
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   await accountActions.getByRole('link', { name: 'Review TA/TF requests' }).click()
@@ -211,7 +211,7 @@ test('teacher publishes an I/O problem and a Python submission receives a grade'
   test.skip(process.env.STUDIO_RUN_JUDGE_E2E !== 'true', 'Requires the isolated judge worker')
   await page.goto('/challenges')
   await page.getByLabel('Local test role').selectOption('professor')
-  await page.getByRole('link', { name: 'Python authoring' }).click()
+  await page.getByRole('navigation', { name: 'Account actions' }).getByRole('link', { name: 'Manage challenges' }).click()
   await page.getByRole('link', { name: 'New Python challenge' }).click()
   await page.getByLabel('Title', { exact: true }).fill('Double the number')
   await page.getByLabel('Problem statement').fill('Read one whole number. Print twice its value.')
@@ -235,23 +235,31 @@ test('teacher publishes an I/O problem and a Python submission receives a grade'
   await expect(page.getByText('Accepted · 100%', { exact: true })).toBeVisible({ timeout: 20000 })
 })
 
-test('a signed-in teaching user can submit the sample challenge', async ({ page }) => {
-  await page.goto('/challenges')
-  await page.getByLabel('Local test role').selectOption('professor')
-  const sample = page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: 'Merge sort: Which value goes first?' }) })
-  await sample.getByRole('link', { name: 'Open challenge' }).click()
-  await expect(page.getByRole('heading', { name: 'How a merge works' })).toBeVisible()
-  const code = page.getByRole('textbox', { name: 'JavaScript comparison' })
-  await code.fill('function takeLeft(left, right) { return left < right; }')
+test('the Python sample has a consistent contract and replaces the old sample link', async ({ page, request }) => {
+  const catalogue = await request.get('/api/challenges', { headers: { 'X-Studio-Actor': 'student' } })
+  const legacy = (await catalogue.json()).items.find((item: { sample?: boolean }) => item.sample)
+  await page.goto('/challenges/' + legacy.id)
+  await expect(page.getByRole('heading', { name: 'Merge two sorted lists' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Python 3.12' })).toBeVisible()
+  await expect(page.getByText('1 2 2 6 7 9', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Your solution')).toHaveValue(/n, m = map/)
+
+  if (process.env.STUDIO_RUN_JUDGE_E2E !== 'true') {
+    await expect(page.getByText('Code execution is offline', { exact: false })).toBeVisible()
+    return
+  }
+
+  await page.getByLabel('Your solution').fill([
+    'import sys',
+    'from heapq import merge',
+    'lines = sys.stdin.read().splitlines()',
+    'print(*merge(map(int, lines[1].split()), map(int, lines[2].split())))',
+  ].join('\n'))
   await page.getByRole('button', { name: 'Run examples' }).click()
-  await expect(page.getByText('Equal values changed order.', { exact: false })).toBeVisible()
-  await code.fill('function takeLeft(left, right) { return left <= right; }')
-  await page.getByRole('button', { name: 'Run examples' }).click()
-  await expect(page.getByText('Example 1 · Passed')).toBeVisible()
-  await page.getByRole('button', { name: 'Submit answer' }).click()
-  await expect(page.getByRole('status')).toContainText('100%')
-  await page.getByRole('link', { name: 'Open saved result' }).click()
-  await expect(page.getByRole('heading', { name: 'Score 100%' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Example 2 · Accepted' })).toBeVisible({ timeout: 25000 })
+  await expect(page.getByText('Recent submissions')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Submit solution' }).click()
+  await expect(page.getByText('Accepted · 100%', { exact: true })).toBeVisible({ timeout: 25000 })
 })
 
 test('signed-out visitors cannot open challenges from navigation or direct links', async ({ page }) => {

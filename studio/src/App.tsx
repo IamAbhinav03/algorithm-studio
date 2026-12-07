@@ -47,7 +47,7 @@ export function App() {
   const [authState, setAuthState] = useState<'loading' | 'ready' | 'failed'>('loading')
   const recorded = useRef(false)
   const publicId = path.match(/^\/profiles\/([^/]+)$/)?.[1]
-  const pythonRoute = /^\/(?:challenges\/python|practice\/teaching\/python)(?:\/[^/]+)?$/.test(path)
+  const pythonRoute = path === '/challenges' || /^\/(?:challenges\/python|practice\/teaching\/python)(?:\/[^/]+)?$/.test(path)
   const profileRoute = path === '/profile' || !!publicId
   const lesson = lessonRoutes.get(path)
   const LessonPage = lesson?.Page
@@ -132,11 +132,19 @@ export function App() {
         </div>
         {(canTeach(profile) || canRequestTeachingAccess(profile)) && (
           <nav className="shell role-nav" aria-label="Account actions">
-            {canTeach(profile) && <a className="shell-account" href="/practice/teaching" aria-current={path.startsWith('/practice/teaching') ? 'page' : undefined}>Manage challenges</a>}
+            {canTeach(profile) && <a className="shell-account" href="/practice/teaching/python" aria-current={path.startsWith('/practice/teaching') ? 'page' : undefined}>Manage challenges</a>}
             {profile?.roles.includes('admin') && <a className="shell-account" href="/practice/access" aria-current={path === '/practice/access' ? 'page' : undefined}>Review TA/TF requests</a>}
             {canRequestTeachingAccess(profile) && <a className="shell-account" href="/profile#teaching-access">Request TA/TF access</a>}
           </nav>
         )}
+        {practicePage && profile?.fixture && actor && <div className="shell practice-bar">
+          <label>Local test role <select value={actor} onChange={event => {
+            const selected = fixtureActors.find(option => option === event.target.value)
+            if (selected) selectFixture(selected)
+          }}>
+            {fixtureActors.map(option => <option key={option}>{option}</option>)}
+          </select></label>
+        </div>}
         {signOutError && <p role="alert" className="shell sign-in-error">Could not sign out. Try again.</p>}
       </header>
 
@@ -146,7 +154,7 @@ export function App() {
         }} /></> : practicePage ? (
           profile ? (pythonRoute
             ? <PythonChallenges key={path} path={path} actor={actor ?? null} account={profile} />
-            : <ChallengeWorkspace path={path} actor={actor ?? null} profile={profile} onFixtureChange={selectFixture} />)
+            : <ChallengeWorkspace path={path} actor={actor ?? null} profile={profile} />)
           : <section className="shell challenge-workspace">
             <h1>Challenges</h1>
             {authState === 'loading' ? <p role="status">Checking sign-in…</p> : authState === 'failed'
