@@ -10,6 +10,7 @@ from uuid import uuid4
 IMAGE = 'python@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016'
 OUTPUT_LIMIT = 16 * 1024
 MEMORY_EXIT = 71
+INPUT_ENDED_EXIT = 72
 CONTAINER_PROGRAM = """
 import io
 import json
@@ -24,6 +25,8 @@ try:
     exec(compile(job["source"], "submission.py", "exec"), {"__name__": "__main__"})
 except MemoryError:
     sys.exit(71)
+except EOFError:
+    sys.exit(72)
 """
 
 
@@ -104,6 +107,8 @@ def run_case(source, stdin, *, slot=None):
             return 'memory_limit', ''
         if state['Error'] or state['Running']:
             return 'judge_error', ''
+        if state['ExitCode'] == INPUT_ENDED_EXIT:
+            return 'input_ended', output
         if state['ExitCode']:
             return 'runtime_error', ''
         return 'completed', output
@@ -130,7 +135,7 @@ def grade(source, cases, *, run=run_case, examples=None):
         if status == 'judge_error':
             return status, None
         if status != 'completed':
-            verdict = status
+            verdict = 'runtime_error' if status == 'input_ended' else status
             break
         if matches:
             passed += 1

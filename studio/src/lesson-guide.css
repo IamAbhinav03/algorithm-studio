@@ -18,7 +18,6 @@
 .lesson-guide h4 { font-size: 22px; }
 .lesson-guide p, .lesson-guide dd { line-height: 1.6; }
 .lesson-guide header > p:last-child { max-width: 63ch; font-size: clamp(17px, 2vw, 21px); color: var(--muted); }
-.guide-label { color: var(--action-deep); font-weight: 700; margin: 0 0 8px; }
 .guide-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .78fr); gap: clamp(20px, 5vw, 64px); margin-top: 34px; align-items: start; }
 .guide-example { font: 550 14px/1.7 var(--mono); background: var(--board); border-radius: 7px; padding: 10px 14px; overflow-wrap: anywhere; }
 .guide-steps { margin: 0; padding: 10px 0 0 28px; }
@@ -58,3 +57,14 @@
 .lesson-questions legend span { display: block; font-size: .8rem; color: var(--muted); margin-bottom: .25rem; }
 .lesson-questions label { display: flex; gap: .65rem; align-items: baseline; padding-block: .33rem; }
 .question-feedback { margin: .8rem 0 0; line-height: 1.55; }
+
+.guide-aside { display: grid; gap: 20px; }
+.guide-aside p, .guide-proof p { max-width: 67ch; margin-block: 8px 0; }
+.guide-code summary, .guide-proof summary {
+  cursor: pointer;
+  color: var(--action-deep);
+  font-weight: 700;
+  line-height: 1.5;
+}
+.guide-proof { border: 1px solid var(--rule); border-radius: 9px; background: #fffdf8; padding: 14px 16px; }
+.guide-proof h4 { margin-top: 16px; }
