@@ -46,3 +46,15 @@
   .lesson-steps li { padding-left: 7px; }
   .lesson-steps a { font-size: 11px; }
 }
+
+.guide-links { display: flex; flex-wrap: wrap; gap: .7rem 1.5rem; margin-block: 1rem 2rem; }
+.guide-intro { max-width: 68ch; display: grid; gap: 1.45rem; margin-block-end: 2.5rem; }
+.guide-intro p { margin: .45rem 0 0; }
+.lesson-questions { border-top: 1px solid var(--rule); padding-block: 2.5rem var(--section-gap); }
+.lesson-questions h2 { font-family: var(--display); font-size: clamp(2rem, 5vw, 3.4rem); margin: 0; }
+.lesson-questions form { max-width: 70ch; padding-block: 1.25rem; border-top: 1px solid var(--rule); }
+.lesson-questions fieldset { padding: 0; margin: 0 0 .9rem; border: 0; min-width: 0; }
+.lesson-questions legend { font-weight: 650; margin-bottom: .55rem; }
+.lesson-questions legend span { display: block; font-size: .8rem; color: var(--muted); margin-bottom: .25rem; }
+.lesson-questions label { display: flex; gap: .65rem; align-items: baseline; padding-block: .33rem; }
+.question-feedback { margin: .8rem 0 0; line-height: 1.55; }

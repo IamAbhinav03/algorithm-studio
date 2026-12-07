@@ -6,6 +6,7 @@ import { Comparison } from './Comparison'
 import { Landing } from './Landing'
 import { Lesson } from './Lesson'
 import { LessonGuide } from './LessonGuide'
+import { LessonQuestions } from './LessonQuestions'
 import { SignIn } from './SignIn'
 import { QuickSort } from './QuickSort'
 import { Activity } from './Activity'
@@ -89,7 +90,7 @@ export function App() {
       </header>
 
       <main id="main-content" tabIndex={-1}>
-        {path === '/' ? <Landing /> : path === '/lessons' ? <Catalogue /> : path === '/compare' ? <Comparison /> : LessonPage && lesson ? <><LessonGuide path={path} /><LessonPage /></> : practicePage ? <ChallengeWorkspace path={path} /> : path === '/sign-in' ? (
+        {path === '/' ? <Landing /> : path === '/lessons' ? <Catalogue /> : path === '/compare' ? <Comparison /> : LessonPage && lesson ? <><LessonGuide path={path} /><LessonPage /><LessonQuestions path={path} /></> : practicePage ? <ChallengeWorkspace path={path} /> : path === '/sign-in' ? (
           <SignIn />
         ) : (
           <section className="shell missing-page">

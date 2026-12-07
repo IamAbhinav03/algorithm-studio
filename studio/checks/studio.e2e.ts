@@ -143,3 +143,18 @@ test('redesigned workbenches show fractional, matrix, and search decisions from 
   await expect(page.getByRole('heading', { name: 'Retained decisions' })).toBeVisible()
   await expect(page.getByText('Search stopped before optimality was proved:', { exact: false })).toBeVisible()
 })
+
+test('lesson questions explain answers and can be retried', async ({ page }) => {
+  await page.goto('/lessons/merge-sort')
+  await expect(page.getByRole('heading', { name: 'The problem' })).toBeVisible()
+  await page.getByRole('link', { name: 'Practice questions' }).click()
+  const questions = page.getByRole('region', { name: 'Practice questions' })
+  await expect(questions.getByRole('group')).toHaveCount(4)
+  const easy = questions.getByRole('group', { name: /Which array is already sorted/ })
+  await easy.getByText('[3, 1]', { exact: true }).click()
+  await questions.getByRole('button', { name: 'Check answer' }).first().click()
+  await expect(questions.getByText(/Try again. Ascending/)).toBeVisible()
+  await easy.getByText('[1, 1, 3]', { exact: true }).click()
+  await questions.getByRole('button', { name: 'Check answer' }).first().click()
+  await expect(questions.getByText('1 of 4 correct')).toBeVisible()
+})
