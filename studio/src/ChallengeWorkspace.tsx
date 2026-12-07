@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowRight } from 'lucide-react'
-import { fixtureActors, parseIntegers, request, RequestError, type Actor, type AuthMethods, type FixtureActor, type Case, type Challenge, type Draft, type Profile, type Receipt } from './challenge-api'
+import { canTeach, fixtureActors, parseIntegers, request, RequestError, type Actor, type AuthMethods, type FixtureActor, type Case, type Challenge, type Draft, type Profile, type Receipt } from './challenge-api'
 import { ChallengeRankings, PracticeAchievements, PracticeResources, TeachingFeedback, StudentFeedback } from './PracticeExtras'
 import { readStrategy, runPublicExample, starterCode } from './challenge-program'
 import './challenges.css'
@@ -42,7 +42,7 @@ export function ChallengeWorkspace({ path }: { path: string }) {
   const pythonJudge = useRequest<{ available: boolean }>(null, '/python/status')
   const actor = methods.data?.fixtures ? selectedFixture : null
   const profile = useRequest<Profile>(actor, '/me')
-  const canTeach = profile.data?.roles.some(role => ['ta', 'professor', 'admin'].includes(role))
+  const teaching = canTeach(profile.data)
   const isAdmin = profile.data?.roles.includes('admin')
   const signInHref = '/sign-in?' + new URLSearchParams({ next: path })
   const challengeId = path.match(/^\/challenges\/([^/]+)$/)?.[1]
@@ -54,10 +54,10 @@ export function ChallengeWorkspace({ path }: { path: string }) {
         <nav aria-label="Practice workspace">
           <a href="/challenges">Challenges</a>
           {pythonJudge.data?.available && <a href="/challenges/python">Python challenges</a>}
-          {canTeach && pythonJudge.data?.available && <a href="/practice/teaching/python">Python authoring</a>}
+          {teaching && pythonJudge.data?.available && <a href="/practice/teaching/python">Python authoring</a>}
           {profile.data && <a href="/practice/history">Attempt history</a>}
-          {canTeach && <a href="/practice/teaching">Teaching</a>}
-          {isAdmin && <a href="/practice/access">Access</a>}
+          {teaching && <a href="/practice/teaching">Teaching</a>}
+          {isAdmin && <a href="/practice/access">TA/TF requests</a>}
         </nav>
         {methods.data?.fixtures && (!profile.data || profile.data.fixture) && <label>Local test role
           <select value={selectedFixture} onChange={event => {
@@ -76,7 +76,7 @@ export function ChallengeWorkspace({ path }: { path: string }) {
       {challengeId && <ChallengeDetail key={(profile.data?.id ?? actor ?? 'visitor') + challengeId} actor={actor} id={challengeId} profile={profile.data} signInHref={signInHref} />}
       {path === '/practice/history' && (profile.data ? <History key={profile.data.id} actor={actor} /> : profile.status === 401 && <a href={signInHref}>Sign in to view your attempts</a>)}
       {attemptId && (profile.data ? <AttemptDetail key={profile.data.id + attemptId} actor={actor} id={attemptId} /> : profile.status === 401 && <a href={signInHref}>Sign in to view this attempt</a>)}
-      {path.startsWith('/practice/teaching') && (canTeach ? <Teaching key={path} actor={actor} path={path} /> : <p>Teaching access is required.</p>)}
+      {path.startsWith('/practice/teaching') && (teaching ? <Teaching key={path} actor={actor} path={path} /> : <p>Teaching access is required.</p>)}
       {path === '/practice/access' && (isAdmin ? <Access key={actor} actor={actor} fixture={!!profile.data?.fixture} /> : <p>Administrator access is required.</p>)}
     </div>
   )
@@ -96,7 +96,7 @@ function ChallengeList({ actor }: { actor: Actor }) {
         return (
           <ul className="challenge-stack">
             {filtered.map(challenge => <li className="challenge-card" key={challenge.id}>
-              <span className="challenge-meta">Merge Sort · Revision {challenge.version}</span>
+              <span className="challenge-meta">Merge sort · {challenge.sample ? 'Sample challenge' : 'Revision ' + challenge.version}</span>
               <h2>{challenge.title}</h2><p>{challenge.description}</p>
               <a className="text-action" href={'/challenges/' + challenge.id}>Open challenge <ArrowRight size={16} aria-hidden="true" /></a>
             </li>)}
@@ -168,7 +168,7 @@ function ChallengeDetail({ actor, id, profile, signInHref }: { actor: Actor; id:
       <>
         <header className="problem-heading">
           <a className="text-action" href="/challenges">All challenges</a>
-          <p className="challenge-meta">Merge sort · Local practice · Revision {challenge.version}</p>
+          <p className="challenge-meta">Merge sort · {challenge.sample ? 'Sample challenge' : 'Revision ' + challenge.version}</p>
           <h1>{challenge.title}</h1>
         </header>
         <div className="problem-workspace">
@@ -237,7 +237,7 @@ function ChallengeDetail({ actor, id, profile, signInHref }: { actor: Actor; id:
             </div>}
             <div className="problem-actions">
               {format === 'strategy' && <button type="button" className="problem-run" disabled={busy} onClick={() => runExamples(challenge)}>Run examples</button>}
-              {profile?.roles.includes('student') ?
+              {profile && (challenge.sample || profile.roles.includes('student')) ?
                 <button className="practice-action" disabled={busy}>{busy ? 'Submitting…' : 'Submit answer'}</button> :
                 !profile ? <a className="text-action" href={signInHref}>Sign in to submit</a> :
                 <p className="challenge-note">A student role is required to submit answers.</p>}
@@ -250,7 +250,7 @@ function ChallengeDetail({ actor, id, profile, signInHref }: { actor: Actor; id:
                 <li key={index}><strong>Example {index + 1} · {example.matches && example.stable ? 'Passed' : 'Needs work'}</strong>
                   <p>Returned <code>[{example.values.join(', ')}]</code>{!example.stable ? ' · Equal values changed order.' : ''}</p></li>
               ))}</ol>}
-              {receipt && <div role="status"><strong>{receipt.status === 'scored' ? 'Local practice score: ' + receipt.score + '%' : 'Evaluation could not finish.'}</strong><p>Attempt {receipt.submission_id}</p><a href={'/practice/history/' + receipt.submission_id}>Open saved result</a></div>}
+              {receipt && <div role="status"><strong>{receipt.status === 'scored' ? (profile?.fixture ? 'Local practice score: ' : 'Score: ') + receipt.score + '%' : 'Evaluation could not finish.'}</strong><p>Attempt {receipt.submission_id}</p><a href={'/practice/history/' + receipt.submission_id}>Open saved result</a></div>}
               {!receipt && !examples && !error && <p>Run the examples or submit an answer to see results here.</p>}
             </div>
           </form>

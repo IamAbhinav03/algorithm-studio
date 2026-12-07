@@ -17,7 +17,7 @@ import { Fractional } from './Fractional'
 import { MatrixChain } from './MatrixChain'
 import { KnapsackBnb } from './KnapsackBnb'
 import { TravellingSalesperson } from './TravellingSalesperson'
-import { fixtureActors, request, type Actor, type AuthMethods, type Profile } from './challenge-api'
+import { canRequestTeachingAccess, canTeach, fixtureActors, request, type Actor, type AuthMethods, type Profile } from './challenge-api'
 import './shell.css'
 
 const lessonPath = '/lessons/merge-sort'
@@ -98,6 +98,7 @@ export function App() {
           </a>
           <nav aria-label="Main navigation" className="site-nav">
             <a href="/lessons" aria-current={path === '/lessons' ? 'page' : undefined}>Lessons</a>
+            <a href="/challenges" aria-current={path.startsWith('/challenges') ? 'page' : undefined}>Challenges</a>
             {(path === lessonPath || path === '/lessons/activity-selection') && <a className="shell-jump" href="#run-heading">Jump to full run <ArrowDownRight size={14} aria-hidden="true" /></a>}
             {profile ? (
               <div className="demo-session">
@@ -109,6 +110,13 @@ export function App() {
             )}
           </nav>
         </div>
+        {(canTeach(profile) || canRequestTeachingAccess(profile)) && (
+          <nav className="shell role-nav" aria-label="Account actions">
+            {canTeach(profile) && <a className="shell-account" href="/practice/teaching" aria-current={path.startsWith('/practice/teaching') ? 'page' : undefined}>Manage challenges</a>}
+            {profile?.roles.includes('admin') && <a className="shell-account" href="/practice/access" aria-current={path === '/practice/access' ? 'page' : undefined}>Review TA/TF requests</a>}
+            {canRequestTeachingAccess(profile) && <a className="shell-account" href="/profile#teaching-access">Request TA/TF access</a>}
+          </nav>
+        )}
         {signOutError && <p role="alert" className="shell sign-in-error">Could not sign out. Try again.</p>}
       </header>
 

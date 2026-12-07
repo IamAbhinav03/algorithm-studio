@@ -404,3 +404,38 @@ def test_google_admin_is_separate_and_pinned(client, monkeypatch):
         conn.execute("DELETE FROM roles WHERE user_id=%s AND role='admin'", (admin['id'],))
     assert login('admin', 'operator@gmail.com', 'operator-sub') == '/profile'
     assert client.get('/api/me').json()['roles'] == []
+
+
+def test_published_sample_accepts_signed_in_users_without_changing_course_permissions(client):
+    from app.publish_sample import SAMPLE_OWNER_ID, publish_sample
+    from app.seed_sample import seed
+
+    sample_id = publish_sample()
+    assert publish_sample() == sample_id
+    with connect() as conn:
+        assert conn.execute('SELECT 1 FROM roles WHERE user_id=%s', (SAMPLE_OWNER_ID,)).fetchone() is None
+        assert conn.execute('SELECT 1 FROM auth_identities WHERE user_id=%s', (SAMPLE_OWNER_ID,)).fetchone() is None
+
+    detail = client.get(f'/api/challenges/{sample_id}').json()
+    assert detail['sample'] is True
+    assert len(detail['cases']) == 1 and detail['cases'][0]['public']
+    path = f'/api/challenges/{sample_id}/attempts'
+    body = {'submission_id': 'sample-attempt', 'publication_id': detail['publication_id'],
+            'strategy': {'order': 'ascending', 'tie': 'left'}}
+    assert client.post(path, json=body).status_code == 401
+
+    staff = {'X-Studio-Actor': 'professor'}
+    student = {'X-Studio-Actor': 'student'}
+    saved = client.post(path, json=body, headers=staff)
+    assert saved.status_code == 200
+    assert saved.json()['score'] == 100 and saved.json()['scored_cases'] == 3
+    assert client.post(path, json=body, headers=staff).json() == saved.json()
+    assert client.get('/api/attempts/sample-attempt', headers=student).status_code == 404
+    incorrect = {**body, 'strategy': {'order': 'ascending', 'tie': 'right'}}
+    assert client.post(path, json=incorrect, headers=student).json()['score'] == 0
+
+    course_id = seed()
+    course = client.get(f'/api/challenges/{course_id}').json()
+    assert 'sample' not in course
+    course_body = {**body, 'submission_id': 'course-attempt', 'publication_id': course['publication_id']}
+    assert client.post(f'/api/challenges/{course_id}/attempts', json=course_body, headers=staff).status_code == 403
