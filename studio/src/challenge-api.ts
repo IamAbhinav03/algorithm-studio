@@ -6,6 +6,7 @@ export type AuthMethods = { google: boolean; google_admin?: boolean; test_login:
 export type Case = { input: number[]; expected: number[]; public: boolean }
 export type Challenge = {
   sample?: boolean
+  replacement?: string
   id: string
   title: string
   description: string

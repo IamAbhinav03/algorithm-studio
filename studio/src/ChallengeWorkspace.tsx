@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ArrowRight } from 'lucide-react'
-import { canTeach, fixtureActors, parseIntegers, request, RequestError, type Actor, type FixtureActor, type Case, type Challenge, type Draft, type Profile, type Receipt } from './challenge-api'
+import { canTeach, fixtureActors, parseIntegers, request, RequestError, type Actor, type Case, type Challenge, type Draft, type Profile, type Receipt } from './challenge-api'
 import { ChallengeRankings, PracticeAchievements, PracticeResources, TeachingFeedback, StudentFeedback } from './PracticeExtras'
 import { readStrategy, runPublicExample, starterCode } from './challenge-program'
 import './challenges.css'
@@ -33,36 +33,25 @@ function Result<T>({ data, error, children }: { data: T | undefined; error: stri
   return children(data)
 }
 
-export function ChallengeWorkspace({ path, actor, profile, onFixtureChange }: {
-  path: string; actor: Actor; profile: Profile; onFixtureChange: (actor: FixtureActor) => void
-}) {
-  const pythonJudge = useRequest<{ available: boolean }>(null, '/python/status')
+export function ChallengeWorkspace({ path, actor, profile }: { path: string; actor: Actor; profile: Profile }) {
   const teaching = canTeach(profile)
   const isAdmin = profile.roles.includes('admin')
-  const challengeId = path.match(/^\/challenges\/([^/]+)$/)?.[1]
+  const structuredCatalogue = path === '/challenges/structured'
+  const challengeId = !structuredCatalogue && path.match(/^\/challenges\/([^/]+)$/)?.[1]
   const attemptId = path.match(/^\/practice\/history\/([^/]+)$/)?.[1]
 
   return (
     <div className="shell challenge-workspace">
       <div className="practice-bar">
         <nav aria-label="Practice workspace">
-          <a href="/challenges">Challenges</a>
-          {pythonJudge.data?.available && <a href="/challenges/python">Python challenges</a>}
-          {teaching && pythonJudge.data?.available && <a href="/practice/teaching/python">Python authoring</a>}
+          <a href="/challenges">Python challenges</a>
+          <a href="/challenges/structured">Comparison exercises</a>
           <a href="/practice/history">Attempt history</a>
           {teaching && <a href="/practice/teaching">Teaching</a>}
           {isAdmin && <a href="/practice/access">TA/TF requests</a>}
         </nav>
-        {profile.fixture && actor && <label>Local test role
-          <select value={actor} onChange={event => {
-            const selected = fixtureActors.find(option => option === event.target.value)
-            if (selected) onFixtureChange(selected)
-          }}>
-            {fixtureActors.map(option => <option key={option}>{option}</option>)}
-          </select>
-        </label>}
       </div>
-      {path === '/challenges' && <ChallengeList key={actor} actor={actor} />}
+      {structuredCatalogue && <ChallengeList key={actor} actor={actor} />}
       {challengeId && <ChallengeDetail key={profile.id + challengeId} actor={actor} id={challengeId} profile={profile} />}
       {path === '/practice/history' && <History key={profile.id} actor={actor} />}
       {attemptId && <AttemptDetail key={profile.id + attemptId} actor={actor} id={attemptId} />}
@@ -81,12 +70,12 @@ function ChallengeList({ actor }: { actor: Actor }) {
       <p className="challenge-note">Try a lesson on a fresh input, then check your answer.</p>
       <label className="challenge-field">Search challenges<input type="search" value={query} onChange={event => setQuery(event.target.value)} /></label>
       <Result {...result}>{({ items }) => {
-        const filtered = items.filter(challenge => (challenge.title + ' ' + challenge.description).toLowerCase().includes(query.trim().toLowerCase()))
+        const filtered = items.filter(challenge => !challenge.sample && (challenge.title + ' ' + challenge.description).toLowerCase().includes(query.trim().toLowerCase()))
         if (!filtered.length) return <p>{items.length ? 'No challenges match.' : 'No challenges have been published.'}</p>
         return (
           <ul className="challenge-stack">
             {filtered.map(challenge => <li className="challenge-card" key={challenge.id}>
-              <span className="challenge-meta">Merge sort · {challenge.sample ? 'Sample challenge' : 'Revision ' + challenge.version}</span>
+              <span className="challenge-meta">Merge sort · Revision {challenge.version}</span>
               <h2>{challenge.title}</h2><p>{challenge.description}</p>
               <a className="text-action" href={'/challenges/' + challenge.id}>Open challenge <ArrowRight size={16} aria-hidden="true" /></a>
             </li>)}
@@ -111,6 +100,13 @@ function ChallengeDetail({ actor, id, profile }: { actor: Actor; id: string; pro
   const [stale, setStale] = useState(false)
   const [busy, setBusy] = useState(false)
   const retry = useRef<{ identity: string; submissionId: string; uncertain: boolean } | null>(null)
+
+  const replacement = result.data?.replacement
+  useEffect(() => {
+    if (replacement) window.location.replace(replacement)
+  }, [replacement])
+
+  if (replacement) return <a href={replacement}>Open the Python merge challenge</a>
 
   async function submit(event: FormEvent, challenge: Challenge) {
     event.preventDefault()
@@ -158,27 +154,15 @@ function ChallengeDetail({ actor, id, profile }: { actor: Actor; id: string; pro
       <>
         <header className="problem-heading">
           <a className="text-action" href="/challenges">All challenges</a>
-          <p className="challenge-meta">Merge sort · {challenge.sample ? 'Sample challenge' : 'Revision ' + challenge.version}</p>
+          <p className="challenge-meta">Merge sort · Revision {challenge.version}</p>
           <h1>{challenge.title}</h1>
         </header>
         <div className="problem-workspace">
           <section className="problem-panel" aria-labelledby="problem-description">
             <h2 id="problem-description">Problem</h2>
             <div className="problem-panel-body">
-              {challenge.sample ? <>
-                <p className="problem-description">Complete <code>takeLeft(left, right)</code>. Return <code>true</code> to take the first unused number from the left list, or <code>false</code> to take it from the right.</p>
-                <h3>How a merge works</h3>
-                <p>With <code>[3, 8]</code> on the left and <code>[5, 9]</code> on the right, compare <strong>3</strong> and <strong>5</strong>. Move <strong>3</strong> to the output. Then compare <strong>8</strong> and <strong>5</strong>.</p>
-                <h3>What if both numbers are 2?</h3>
-                <dl className="sample-merge-lists">
-                  <div><dt>Left list</dt><dd><code>[<strong>2</strong>, 4]</code></dd></div>
-                  <div><dt>Right list</dt><dd><code>[<strong>2</strong>, 7]</code></dd></div>
-                </dl>
-                <p>The left 2 appeared earlier in the original array. Write one comparison that sorts from smallest to largest and keeps equal values in their original order.</p>
-              </> : <>
-                <p className="problem-description">{challenge.description}</p>
-                <p>Complete the comparison used during a merge. Given the front value from each sorted half, return true to take the left value and false to take the right. The finished array should be in ascending order and keep the original order of equal values.</p>
-              </>}
+              <p className="problem-description">{challenge.description}</p>
+              <p>Complete the comparison used during a merge. Given the front value from each sorted half, return true to take the left value and false to take the right. The finished array should be in ascending order and keep the original order of equal values.</p>
               <h3>Examples</h3>
               {challenge.cases?.map((entry, index) => (
                 <section className="problem-example" key={index} aria-label={'Example ' + (index + 1)}>
@@ -199,7 +183,7 @@ function ChallengeDetail({ actor, id, profile }: { actor: Actor; id: string; pro
           <form className="problem-editor" onSubmit={event => void submit(event, challenge)}>
             <div className="problem-editor-header">
               <h2>Your solution</h2>
-              {!challenge.sample && <label>Answer format
+              <label>Answer format
                 <select value={format} onChange={event => {
                   setFormat(event.target.value === 'examples' ? 'examples' : 'strategy')
                   setError('')
@@ -207,7 +191,7 @@ function ChallengeDetail({ actor, id, profile }: { actor: Actor; id: string; pro
                   <option value="strategy">Merge comparison</option>
                   <option value="examples">Public examples</option>
                 </select>
-              </label>}
+              </label>
             </div>
             {format === 'strategy' ? <>
               <div className="problem-code-label"><label htmlFor="merge-code">JavaScript comparison</label>
@@ -240,7 +224,7 @@ function ChallengeDetail({ actor, id, profile }: { actor: Actor; id: string; pro
             </div>}
             <div className="problem-actions">
               {format === 'strategy' && <button type="button" className="problem-run" disabled={busy} onClick={() => runExamples(challenge)}>Run examples</button>}
-              {(challenge.sample || profile.roles.includes('student')) ?
+              {profile.roles.includes('student') ?
                 <button className="practice-action" disabled={busy}>{busy ? 'Submitting…' : 'Submit answer'}</button> :
                 <p className="challenge-note">A student role is required to submit answers.</p>}
             </div>

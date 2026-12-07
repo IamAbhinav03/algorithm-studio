@@ -1,0 +1,29 @@
+[Unit]
+Description=Algorithm Studio Python judge slot %i
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=studiojudge
+Group=studiojudge
+SupplementaryGroups=docker
+WorkingDirectory=/opt/algorithm-studio
+EnvironmentFile=/etc/algorithm-studio/judge.env
+Environment=STUDIO_ENABLE_PYTHON_JUDGE=true
+Environment=STUDIO_JUDGE_RUNTIME=runsc
+Environment=STUDIO_JUDGE_LOCK_DIR=/run/algorithm-studio-judge
+RuntimeDirectory=algorithm-studio-judge
+RuntimeDirectoryMode=0700
+RuntimeDirectoryPreserve=restart
+ExecStart=/opt/algorithm-studio/venv/bin/python -m app.judge_worker --slot %i
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target

@@ -4,8 +4,10 @@ import { request, type Actor, type Profile } from './challenge-api'
 type Case = { stdin: string; expected: string; public: boolean }
 type Entry = { id: string; title: string; revision: number; published_revision: number | null }
 type Draft = Entry & { statement: string; draft_code: string; cases: Case[] }
-type Challenge = Omit<Draft, 'cases'> & { examples: Case[] }
-type Submission = { id: string; revision: number; status: string; score: number | null }
+type Challenge = Omit<Draft, 'cases'> & { examples: Case[]; sample: boolean }
+type RunMode = 'examples' | 'submit'
+type Submission = { id: string; revision: number; status: string; score: number | null; mode: RunMode;
+  example_results: { status: string; output: string }[] | null }
 
 const publicRoot = '/challenges/python'
 const staffRoot = '/practice/teaching/python'
@@ -29,19 +31,20 @@ function useResource<T>(actor: Actor, url: string | null) {
 
 export function PythonChallenges({ path, actor, account }: { path: string; actor: Actor; account?: Profile }) {
   const staff = path.startsWith(staffRoot)
-  const suffix = path.slice((staff ? staffRoot : publicRoot).length + 1)
+  const suffix = path === '/challenges' ? '' : path.slice((staff ? staffRoot : publicRoot).length + 1)
   const allowed = account?.roles.some(role => ['ta', 'professor', 'admin'].includes(role))
   const availability = useResource<{ available: boolean }>(null, '/python/status')
-  if (availability.error) return <section className="shell challenge-workspace"><h1>Python challenges</h1><p>{availability.error}</p><a href="/challenges">Back to practice</a></section>
+  if (availability.error) return <section className="shell challenge-workspace"><h1>Python challenges</h1><p>{availability.error}</p><a href="/lessons">Back to lessons</a></section>
   if (!availability.data) return <p className="shell" role="status">Loading Python challenges…</p>
   return <section className="shell challenge-workspace">
     <nav className="authoring-crumb" aria-label="Python challenge navigation">
-      <a href={staff ? '/practice/teaching' : '/challenges'}>{staff ? 'Teaching' : 'Practice'}</a>
-      <a href={staff ? staffRoot : publicRoot}>Python challenges</a>
+      <a href={staff ? staffRoot : '/challenges'}>{staff ? 'Manage challenges' : 'Challenges'}</a>
+      {staff && <a href="/challenges">Student view</a>}
+      <a href="/practice/history">Comparison exercise history</a>
     </nav>
     {staff ? allowed ? suffix ? <Author actor={actor} id={suffix === 'new' ? undefined : suffix} /> : <Directory actor={actor} staff />
       : <><h1>Python authoring</h1><p>Teaching access is required.</p></>
-      : suffix ? <Solve actor={actor} id={suffix} account={account} /> : <Directory actor={actor} />}
+      : suffix ? <Solve actor={actor} id={suffix} account={account} available={availability.data.available} /> : <Directory actor={actor} />}
   </section>
 }
 
@@ -134,20 +137,21 @@ function EditDraft({ actor, initial }: { actor: Actor; initial?: Draft }) {
   </>
 }
 
-function Solve({ actor, id, account }: { actor: Actor; id: string; account?: Profile }) {
+function Solve({ actor, id, account, available }: { actor: Actor; id: string; account?: Profile; available: boolean }) {
   const { data, error } = useResource<Challenge>(actor, '/python/challenges/' + encodeURIComponent(id))
   if (!data) return error ? <p role="alert">{error}</p> : <p role="status">Loading problem…</p>
-  return <SubmissionWorkspace actor={actor} problem={data} student={!!account?.roles.includes('student')} />
+  return <SubmissionWorkspace actor={actor} problem={data} eligible={!!account && (data.sample || account.roles.includes('student'))} available={available} userId={account?.id} />
 }
 
-function SubmissionWorkspace({ actor, problem, student }: { actor: Actor; problem: Challenge; student: boolean }) {
+function SubmissionWorkspace({ actor, problem, eligible, available, userId }: { actor: Actor; problem: Challenge; eligible: boolean; available: boolean; userId?: string }) {
   const endpoint = '/python/challenges/' + problem.id + '/submissions'
-  const history = useResource<{ items: Submission[] }>(actor, student ? endpoint : null)
-  const [source, setSource] = useState(problem.draft_code)
+  const history = useResource<{ items: Submission[] }>(actor, eligible ? endpoint : null)
+  const storage = 'studio.python.' + userId + '.' + problem.id
+  const [source, setSource] = useState(() => localStorage.getItem(storage) ?? problem.draft_code)
   const [result, setResult] = useState<Submission>()
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
-  const retry = useRef<{ id: string; source: string } | null>(null)
+  const retry = useRef<{ id: string; source: string; mode: RunMode } | null>(null)
   const active = result?.status === 'queued' || result?.status === 'running'
   const activeId = active ? result.id : undefined
 
@@ -172,11 +176,11 @@ function SubmissionWorkspace({ actor, problem, student }: { actor: Actor; proble
     return () => { live = false; clearTimeout(timer) }
   }, [activeId, actor])
 
-  async function submit(event: FormEvent) {
-    event.preventDefault()
+  async function queue(mode: RunMode) {
+    if (!available || !eligible || sending || active || !source.trim()) return
     setSending(true)
     setError('')
-    if (!retry.current || retry.current.source !== source) retry.current = { id: crypto.randomUUID(), source }
+    if (retry.current?.source !== source || retry.current.mode !== mode) retry.current = { id: crypto.randomUUID(), source, mode }
     try {
       const receipt = await request<Submission>(actor, endpoint, 'POST', { ...retry.current, revision: problem.revision })
       setResult(receipt)
@@ -199,14 +203,26 @@ function SubmissionWorkspace({ actor, problem, student }: { actor: Actor; proble
       </section>
       <section className="challenge-card">
         <h2>Python 3.12</h2>
-        <form onSubmit={submit}>
+        <form onSubmit={event => { event.preventDefault(); void queue('submit') }}>
           <label className="challenge-field">Your solution<textarea className="python-code" value={source}
-            rows={16} onChange={event => setSource(event.target.value)} maxLength={8192} spellCheck={false} required /></label>
+            rows={16} readOnly={sending || active} onChange={event => {
+              setSource(event.target.value)
+              localStorage.setItem(storage, event.target.value)
+            }} maxLength={8192} spellCheck={false} required /></label>
           <p className="challenge-note">Read from standard input and print to standard output. The judge allows 4 seconds and 64 MiB per case.</p>
-          {student ? <button className="practice-action" disabled={sending || active || !source.trim()}>Submit solution</button>
-            : <a href={'/sign-in?' + new URLSearchParams({ next: publicRoot + '/' + problem.id })}>Sign in with a student account to submit</a>}
+          {!available ? <p role="status">Code execution is offline. You can read the problem and save a draft in this browser.</p> :
+            !eligible ? <p>A student account is required to submit this challenge.</p> :
+            <div className="practice-actions">
+              <button type="button" className="problem-run" disabled={sending || active || !source.trim()} onClick={() => void queue('examples')}>Run examples</button>
+              <button className="practice-action" disabled={sending || active || !source.trim()}>Submit solution</button>
+            </div>}
         </form>
-        {result && <p role="status">{labels[result.status] ?? result.status}{result.score === null ? '' : ' · ' + result.score + '%'}</p>}
+        {result && <p role="status">{labels[result.status] ?? result.status}{result.score === null || result.mode === 'examples' ? '' : ' · ' + result.score + '%'}</p>}
+        {result?.example_results?.map((example, index) => <section className="python-example" key={index}>
+          <h3>Example {index + 1} · {labels[example.status] ?? example.status}</h3>
+          <p>Your output</p><pre>{example.output || '(empty)'}</pre>
+          <p>Expected output</p><pre>{problem.examples[index]?.expected || '(empty)'}</pre>
+        </section>)}
         {error && <p role="alert">{error}</p>}
         {!!history.data?.items.length && <section><h3>Recent submissions</h3><ul>
           {history.data.items.map(item => <li key={item.id}>
