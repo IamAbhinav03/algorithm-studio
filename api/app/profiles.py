@@ -50,6 +50,8 @@ def summary(cur, user_id):
     cur.execute('SELECT count(DISTINCT challenge_id) AS total FROM attempts WHERE student_id=%s',
                 (user_id,))
     challenges = cur.fetchone()['total']
+    cur.execute('SELECT count(DISTINCT challenge_id) AS total FROM python_submissions WHERE user_id=%s', (user_id,))
+    challenges += cur.fetchone()['total']
     cur.execute('SELECT day FROM learning_days WHERE user_id=%s', (user_id,))
     days = {row['day'] for row in cur.fetchall()}
     cur.execute(f'SELECT {campus_day} AS today')

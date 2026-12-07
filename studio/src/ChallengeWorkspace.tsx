@@ -39,6 +39,7 @@ export function ChallengeWorkspace({ path }: { path: string }) {
     return fixtureActors.find(option => option === saved) ?? 'student'
   })
   const methods = useRequest<AuthMethods>(null, '/auth/methods')
+  const pythonJudge = useRequest<{ available: boolean }>(null, '/python/status')
   const actor = methods.data?.fixtures ? selectedFixture : null
   const profile = useRequest<Profile>(actor, '/me')
   const canTeach = profile.data?.roles.some(role => ['ta', 'professor', 'admin'].includes(role))
@@ -52,6 +53,8 @@ export function ChallengeWorkspace({ path }: { path: string }) {
       <div className="practice-bar">
         <nav aria-label="Practice workspace">
           <a href="/challenges">Challenges</a>
+          {pythonJudge.data?.available && <a href="/challenges/python">Python challenges</a>}
+          {canTeach && pythonJudge.data?.available && <a href="/practice/teaching/python">Python authoring</a>}
           {profile.data && <a href="/practice/history">Attempt history</a>}
           {canTeach && <a href="/practice/teaching">Teaching</a>}
           {isAdmin && <a href="/practice/access">Access</a>}

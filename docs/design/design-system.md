@@ -33,7 +33,7 @@ The first screen should give that learner one small decision they can make. Star
 | Home | Show the kind of decision students can inspect and give them a direct way into the live lesson. Keep future material clearly distinct from available lessons. |
 | Sign-in | Explain institutional access and give the prototype a clearly labelled demo route. Avoid input fields when the real sign-in will be handled by the institution. |
 | Prediction | One question, two labelled choices, a reveal action and inline feedback. Unanswered → chosen or revealed → reset. No tally or grade. |
-| Lesson path | Each lesson moves from a concrete opening question to an interactive visualizer, then a worked walkthrough with pseudocode and time/space costs. The section links keep those stages easy to find. |
+| Lesson path | Introduce the problem and the cost of the straightforward approach. Explain the proposed algorithm, work through an example, then offer the visualizer and short practice questions. |
 | Paper token | Value and stable identity. Label the original position. Left, right and output are semantic variants. |
 | Teaching diagram | Place the action at the point where the data changes. Show source, path and destination. Explain the choice in nearby text. |
 | Trace player | Editable input, live diagram and step explanation. The strip holds playback, seeking, speed and restart. Keep the recursion map and counts secondary to the diagram. At narrow widths, the position range and phase controls stay available. |

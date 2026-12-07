@@ -7,6 +7,7 @@ import { Landing } from './Landing'
 import { Lesson } from './Lesson'
 import { LessonGuide } from './LessonGuide'
 import { LessonQuestions } from './LessonQuestions'
+import { PythonChallenges } from './PythonChallenges'
 import { LearningProfile } from './LearningProfile'
 import { SignIn } from './SignIn'
 import { QuickSort } from './QuickSort'
@@ -45,14 +46,15 @@ export function App() {
   const [actor, setActor] = useState<Actor>(null)
   const recorded = useRef(false)
   const publicId = path.match(/^\/profiles\/([^/]+)$/)?.[1]
+  const pythonRoute = /^\/(?:challenges\/python|practice\/teaching\/python)(?:\/[^/]+)?$/.test(path)
   const profileRoute = path === '/profile' || !!publicId
   const lesson = lessonRoutes.get(path)
   const LessonPage = lesson?.Page
   const practicePage = /^\/challenges(?:\/[^/]+)?$/.test(path) || /^\/practice\/(?:history(?:\/[^/]+)?|teaching(?:\/.*)?|access)$/.test(path)
 
   useEffect(() => {
-    document.title = lesson ? lesson.title + ' · Algorithm Studio' : titles[path] ?? (profileRoute ? 'Profile · Algorithm Studio' : practicePage ? 'Practice · Algorithm Studio' : 'Page not found · Algorithm Studio')
-  }, [lesson, path, practicePage, profileRoute])
+    document.title = lesson ? lesson.title + ' · Algorithm Studio' : titles[path] ?? (profileRoute ? 'Profile · Algorithm Studio' : pythonRoute ? 'Python challenges · Algorithm Studio' : practicePage ? 'Practice · Algorithm Studio' : 'Page not found · Algorithm Studio')
+  }, [lesson, path, practicePage, profileRoute, pythonRoute])
 
   useEffect(() => {
     let active = true
@@ -113,7 +115,7 @@ export function App() {
       <main id="main-content" tabIndex={-1}>
         {path === '/' ? <Landing /> : path === '/lessons' ? <Catalogue /> : path === '/compare' ? <Comparison /> : LessonPage && lesson ? <><LessonGuide path={path} /><div onClickCapture={event => recordInteraction(event.target)} onChangeCapture={event => recordInteraction(event.target)}><LessonPage /></div><LessonQuestions path={path} onAnswer={(question, choice) => {
           if (profile) void request(actor, '/learning/' + path.split('/').at(-1) + '/answer', 'POST', { question, choice }).catch(() => {})
-        }} /></> : profileRoute ? <LearningProfile key={path + String(actor)} publicId={publicId} account={profile} actor={actor} /> : practicePage ? <ChallengeWorkspace path={path} /> : path === '/sign-in' ? (
+        }} /></> : pythonRoute ? <PythonChallenges key={path} path={path} actor={actor} account={profile} /> : profileRoute ? <LearningProfile key={path + String(actor)} publicId={publicId} account={profile} actor={actor} /> : practicePage ? <ChallengeWorkspace path={path} /> : path === '/sign-in' ? (
           <SignIn />
         ) : (
           <section className="shell missing-page">

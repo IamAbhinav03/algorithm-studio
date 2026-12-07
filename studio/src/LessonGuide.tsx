@@ -20,7 +20,7 @@ export function LessonGuide({ path }: { path: string }) {
       </nav>
       <div className="guide-intro">
         <section><h3>The problem</h3><p>{learning.problem}</p></section>
-        <section><h3>Why start with a simpler solution?</h3><p>{learning.baseline}</p></section>
+        <section><h3>The straightforward approach and its cost</h3><p>{learning.baseline}</p></section>
         <section><h3>How {guide.title.toLowerCase()} works</h3><p>{guide.idea}</p></section>
       </div>
       <div className="guide-columns">

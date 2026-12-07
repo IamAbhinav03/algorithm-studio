@@ -295,3 +295,41 @@ def test_learning_streak_uses_consecutive_campus_dates():
     assert streak(days, date(2026, 12, 6)) == 2
     assert streak(days, date(2026, 12, 7)) == 0
     assert streak(days | {date(2026, 12, 6)}, date(2026, 12, 6)) == 3
+
+
+def test_python_queue_is_private_versioned_and_idempotent(client, monkeypatch):
+    from app.judge_worker import claim, finish
+
+    student = {'X-Studio-Actor': 'student'}
+    staff = {'X-Studio-Actor': 'professor'}
+    assert client.get('/api/python/challenges').status_code == 404
+    monkeypatch.setenv('STUDIO_ENABLE_PYTHON_JUDGE', 'true')
+    draft = {'title': 'Double', 'statement': 'Read an integer and print double its value.',
+             'cases': [{'stdin':'3\n','expected':'6','public':True},
+                       {'stdin':'421\n','expected':'842','public':False}]}
+    assert client.post('/api/staff/python', headers=student, json=draft).status_code == 403
+    row = client.post('/api/staff/python', headers=staff, json=draft).json()
+    url = '/api/python/challenges/' + row['id']
+    assert client.get(url).status_code == 404
+    publish = '/api/staff/python/' + row['id'] + '/publish'
+    assert client.post(publish, headers=staff, json={'revision': 0}).status_code == 409
+    assert client.post(publish, headers=staff, json={'revision': 1}).status_code == 200
+    published = client.get(url).json()
+    assert '421' not in str(published)
+    body = {'id': str(uuid4()), 'source': 'print(int(input()) * 2)', 'revision': 1}
+    route = url + '/submissions'
+    assert client.post(route, headers=student, json={**body, 'revision': 0}).status_code == 409
+    accepted = client.post(route, headers=student, json=body)
+    assert accepted.status_code == 202
+    assert accepted.json()['status'] == 'queued'
+    assert client.post(route, headers=student, json=body).json() == accepted.json()
+    assert client.post(route, headers=student, json={**body, 'source': 'print(0)'}).status_code == 409
+    job = claim()
+    assert job['cases'][1]['stdin'] == '421\n'
+    assert claim() is None
+    assert finish(job, 'accepted', 100)
+    assert not finish(job, 'time_limit', 0)
+    receipt_path = '/api/python/submissions/' + body['id']
+    assert client.get(receipt_path, headers=student).json()['score'] == 100
+    assert client.get(receipt_path, headers={'X-Studio-Actor':'student-2'}).status_code == 404
+    assert client.get('/api/profile', headers=student).json()['challenges'] == 1
