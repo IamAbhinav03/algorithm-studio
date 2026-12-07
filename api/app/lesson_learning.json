@@ -1,7 +1,7 @@
 {
   "merge-sort": {
-    "problem": "Given a list, put its values in ascending order. If two values tie, stable sorting keeps their original order. Think of two students with the same mark whose names were already alphabetical.",
-    "baseline": "Repeatedly scan the unsorted part for its smallest value. You scan about n values, then n − 1, and so on, for Θ(n²) comparisons. Merging exploits the fact that the front of a sorted list is already its minimum.",
+    "problem": "Sort a list of numbers from smallest to largest. Suppose the two 2s in [4, 2ₐ, 7, 2ᵦ] represent different records with the same score. A stable sort keeps 2ₐ ahead of 2ᵦ.",
+    "baseline": "Find the smallest remaining value, move it to a new list, and repeat. Even if you pick the first occurrence on ties, you still scan 4, 3, 2 and 1 values in the example. For n values the number of comparisons is (n − 1) + (n − 2) + … + 1, or Θ(n²).",
     "questions": [
       {
         "id": 1,
@@ -54,8 +54,8 @@
     ]
   },
   "quicksort": {
-    "problem": "Sort a list in ascending order. The version here rearranges the values inside the same array around a chosen pivot.",
-    "baseline": "Scanning for the next smallest value repeats almost the whole search for every position. Quicksort uses one scan to place a pivot and isolate two smaller sorting jobs. Its advantage depends on the sizes of those jobs.",
+    "problem": "Sort a list of numbers from smallest to largest. In [4, 7, 2, 5], the 5 belongs between 4 and 7. Quicksort first puts one value in its final position and uses it to divide up the remaining work.",
+    "baseline": "Find the smallest value and swap it into the first slot. Repeat on the unsorted portion. This uses little extra storage, but it rescans nearly the entire remaining list for each slot, totaling Θ(n²) comparisons.",
     "questions": [
       {
         "id": 1,
@@ -108,8 +108,8 @@
     ]
   },
   "activity-selection": {
-    "problem": "Choose the largest number of non-overlapping bookings for one room. A booking can start exactly when the previous one ends. Each booking counts equally.",
-    "baseline": "You could try every subset and reject overlapping ones. With n bookings there are 2ⁿ subsets, most of which do not need to be checked. Earliest finish leaves the most room for the rest.",
+    "problem": "One room has requests such as 1–4, 3–5 and 4–7. Accept as many requests as possible. Two bookings may touch at an endpoint, so 1–4 and 4–7 can both fit.",
+    "baseline": "List every choice of bookings, reject any choice with an overlap, and keep the largest valid one. Four bookings give 16 subsets. With n bookings there are 2ⁿ, and a scan of a subset in finish order can take O(n) to check it.",
     "questions": [
       {
         "id": 1,
@@ -162,8 +162,8 @@
     ]
   },
   "fractional-knapsack": {
-    "problem": "Fill a bag with the greatest possible value without exceeding its weight limit. You may take part of an item and earn the same fraction of its value.",
-    "baseline": "For integer weights you might try every allocation of units. Even that search multiplies the choices across items, and arbitrary fractions have infinitely many possibilities. Comparing value per unit of weight exposes which part to take first.",
+    "problem": "A bag can hold 50 kg. Items A, B and C are worth 60, 100 and 120, and weigh 10, 20 and 30 kg. You may take any fraction of an item, earning the same fraction of its value. Find the greatest total value the bag can hold.",
+    "baseline": "If you only tried whole-kilogram amounts, you would already have 11 choices for A, 21 for B and 31 for C, before discarding combinations over capacity. The product grows as you add items. It also misses legal fractional quantities. Comparing value per kilogram avoids enumerating allocations.",
     "questions": [
       {
         "id": 1,
@@ -216,8 +216,8 @@
     ]
   },
   "knapsack-dp": {
-    "problem": "Pick whole items with the most total value under a weight limit. You may use each listed item at most once.",
-    "baseline": "Try taking or skipping each item and examine 2ⁿ subsets. Many branches ask the same question about a prefix of the items and a remaining capacity. A table answers each such subproblem once.",
+    "problem": "A bag can carry 5 kg. Item A weighs 2 kg and is worth 3, B weighs 3 and is worth 4, and C weighs 4 and is worth 5. Choose a set of whole items with the highest total value that fits. Each item can be used once.",
+    "baseline": "Try every take-or-skip decision. Three items give eight subsets, and n items give 2ⁿ. This can repeat work. Once you know which earlier items are still available and how much space is left, you face the same smaller problem no matter how you got there.",
     "questions": [
       {
         "id": 1,
@@ -270,8 +270,8 @@
     ]
   },
   "matrix-chain": {
-    "problem": "Find the cheapest parenthesization of a fixed sequence of matrices. The order of the matrices stays fixed. The goal is to minimize scalar multiplications.",
-    "baseline": "Try every legal placement of parentheses and count the operations. Many arrangements contain the same contiguous block, so this repeats work. The table finds the best cost for each block and reuses it at larger splits.",
+    "problem": "You need to calculate A₁ × A₂ × A₃ in that order. You can either multiply the first two matrices first or the last two first. Both give the same result, but their intermediate matrices can be different sizes. Find the grouping that uses the fewest ordinary number multiplications.",
+    "baseline": "Try every way to parenthesize the chain and count the work. Three matrices have two possible groupings, and four have five. The number of legal groupings grows as a Catalan number, so trying them all gets expensive. Many groupings recalculate the cheapest way to combine the same block of matrices.",
     "questions": [
       {
         "id": 1,
@@ -324,8 +324,8 @@
     ]
   },
   "knapsack-bnb": {
-    "problem": "Choose whole items that maximize value under the capacity, as in the table-based knapsack lesson. Here the result comes from searching a tree of take and skip choices.",
-    "baseline": "An exhaustive tree can visit every subset. Branch and bound estimates the best value a branch could possibly reach. If that estimate cannot beat the best feasible result, the rest of the branch is unnecessary.",
+    "problem": "Choose whole items to maximize total value under a weight limit. A partial packing tells you what you have already taken or skipped. The goal is to tell when none of the remaining choices can make that packing worth exploring.",
+    "baseline": "At each item, try taking it and skipping it. With n items there can be 2ⁿ complete choices. Even if you skip a branch as soon as it is overweight, there can still be exponentially many feasible choices to check.",
     "questions": [
       {
         "id": 1,
@@ -378,8 +378,8 @@
     ]
   },
   "travelling-salesperson": {
-    "problem": "Find the cheapest round trip that starts at one city, visits each other city once, and returns home. The input describes travel costs between city pairs.",
-    "baseline": "Keep the starting city fixed and try every order of the remaining cities. There are (n − 1)! such orders before removing symmetric duplicates. A lower bound can rule out a partial route before all its orders are explored.",
+    "problem": "A courier leaves city A, visits every other city once, then returns to A. Every pair of cities has a travel cost. Here the cost is the same in both directions and is never negative. Find the route with the smallest total cost.",
+    "baseline": "Keep A fixed and try every order of the remaining cities. For four cities there are 3 × 2 × 1 = 6 orders, including reverse tours. In general there are (n − 1)!. Checking a route takes Θ(n) to add all its legs, and eliminating reversals only halves the search.",
     "questions": [
       {
         "id": 1,

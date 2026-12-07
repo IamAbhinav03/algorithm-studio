@@ -103,7 +103,13 @@ test('every lesson has a guide and can expand its visualizer without losing its 
   for (const lesson of ['merge-sort', 'quicksort', 'activity-selection', 'knapsack-dp', 'knapsack-bnb', 'fractional-knapsack', 'matrix-chain', 'travelling-salesperson']) {
     await page.goto('/lessons/' + lesson)
     await expect(page.getByRole('article')).toBeVisible()
-    await expect(page.getByRole('heading', { name: 'Complexity analysis' })).toBeVisible()
+    const guide = page.getByRole('article')
+    for (const name of ['The problem', 'Start with brute force', 'The proposed algorithm', 'Worked example', 'Why it works', 'Complexity analysis']) {
+      await expect(guide.getByRole('heading', { name, exact: true })).toBeVisible()
+    }
+    await guide.getByText('Derive the time and space bounds', { exact: true }).click()
+    await expect(guide.getByRole('heading', { name: 'Time proof', exact: true })).toBeVisible()
+    await expect(guide.getByRole('heading', { name: 'Space proof', exact: true })).toBeVisible()
     const visualizer = page.locator('#lesson-visualizer')
     await expect(visualizer.getByRole('slider', { name: 'Step', exact: true })).toBeEnabled()
     await visualizer.getByRole('slider', { name: 'Step', exact: true }).press('ArrowRight')
@@ -248,6 +254,11 @@ test('the Python sample has a consistent contract and replaces the old sample li
     await expect(page.getByText('Code execution is offline', { exact: false })).toBeVisible()
     return
   }
+
+  await page.getByLabel('Your solution').fill('for _ in range(6): input()')
+  await page.getByRole('button', { name: 'Run examples' }).click()
+  await expect(page.getByRole('heading', { name: 'Example 1 · Input ended early (EOFError)' })).toBeVisible({ timeout: 25000 })
+  await expect(page.getByText('Check for repeated input-reading blocks.', { exact: false })).toBeVisible()
 
   await page.getByLabel('Your solution').fill([
     'import sys',

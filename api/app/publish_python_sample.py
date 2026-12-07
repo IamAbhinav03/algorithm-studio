@@ -18,17 +18,21 @@ SAMPLE = {
         'for the first list. The third line contains m integers for the second list. '
         'A list of length zero is represented by a blank line.\n\n'
         'Output\n'
-        'Print one line of space-separated integers in sorted order. If both lists are empty, print a blank line.\n\n'
+        'Print one line of space-separated integers in sorted order, without brackets or commas. '
+        'In Python, print(*result) prints the values in this format. If both lists are empty, print a blank line.\n\n'
         'Constraints\n'
         '0 ≤ n, m ≤ 100. Every value is between −1,000 and 1,000.\n\n'
         'In the first example, take 1 from the first list, then 2 from each list. '
         'Continue with 6, 7 and 9, keeping both copies of 2.'
     ),
     'draft_code': (
+        'def merge(left, right):\n'
+        '    # Return the merged list here.\n'
+        '    return []\n\n'
         'n, m = map(int, input().split())\n'
         'left = list(map(int, input().split()))\n'
-        'right = list(map(int, input().split()))\n\n'
-        '# Merge left and right, then print the result.\n'
+        'right = list(map(int, input().split()))\n'
+        'print(*merge(left, right))\n'
     ),
     'cases': [
         {'stdin': '3 3\n1 2 7\n2 6 9\n', 'expected': '1 2 2 6 7 9\n', 'public': True},
@@ -48,7 +52,14 @@ def publish_python_sample():
         content = Jsonb(SAMPLE)
         cur.execute('''
             INSERT INTO python_challenges(id,owner_id,draft,revision,published_revision,published)
-            VALUES (%s,%s,%s,2,1,%s) ON CONFLICT (id) DO NOTHING
+            VALUES (%s,%s,%s,2,1,%s)
+            ON CONFLICT (id) DO UPDATE SET
+                draft=EXCLUDED.draft, published=EXCLUDED.published, revision=3, published_revision=2
+            WHERE python_challenges.owner_id=EXCLUDED.owner_id
+                AND python_challenges.revision=2
+                AND python_challenges.published_revision=1
+                AND python_challenges.draft=python_challenges.published
+                AND python_challenges.published<>EXCLUDED.published
         ''', (SAMPLE_ID, SAMPLE_OWNER_ID, content, content))
     return SAMPLE_ID
 

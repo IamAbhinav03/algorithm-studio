@@ -14,7 +14,7 @@ const staffRoot = '/practice/teaching/python'
 const labels: Record<string, string> = {
   queued: 'Queued', running: 'Running tests', accepted: 'Accepted', wrong_answer: 'Wrong answer',
   time_limit: 'Time limit exceeded', memory_limit: 'Memory limit exceeded', runtime_error: 'Runtime error',
-  output_limit: 'Output limit exceeded', judge_error: 'The judge could not run this submission',
+  input_ended: 'Input ended early (EOFError)', output_limit: 'Output limit exceeded', judge_error: 'The judge could not run this submission',
 }
 
 function useResource<T>(actor: Actor, url: string | null) {
@@ -202,7 +202,17 @@ function SubmissionWorkspace({ actor, problem, eligible, available, userId }: { 
         </section>)}
       </section>
       <section className="challenge-card">
-        <h2>Python 3.12</h2>
+        <div className="python-editor-heading">
+          <h2>Python 3.12</h2>
+          <button type="button" className="text-action" disabled={sending || active || source === problem.draft_code}
+            onClick={() => {
+              if (!window.confirm('Replace your local draft with the starter code?')) return
+              localStorage.removeItem(storage)
+              setSource(problem.draft_code)
+              setResult(undefined)
+              setError('')
+            }}>Reset starter code</button>
+        </div>
         <form onSubmit={event => { event.preventDefault(); void queue('submit') }}>
           <label className="challenge-field">Your solution<textarea className="python-code" value={source}
             rows={16} readOnly={sending || active} onChange={event => {
@@ -220,7 +230,10 @@ function SubmissionWorkspace({ actor, problem, eligible, available, userId }: { 
         {result && <p role="status">{labels[result.status] ?? result.status}{result.score === null || result.mode === 'examples' ? '' : ' · ' + result.score + '%'}</p>}
         {result?.example_results?.map((example, index) => <section className="python-example" key={index}>
           <h3>Example {index + 1} · {labels[example.status] ?? example.status}</h3>
-          <p>Your output</p><pre>{example.output || '(empty)'}</pre>
+          {example.status === 'input_ended' && <p>Your program called <code>input()</code> after it had read every line. Check for repeated input-reading blocks.</p>}
+          {problem.sample && example.status === 'wrong_answer' && /^\[.*\]$/s.test(example.output.trim()) &&
+            <p>Print the values with <code>print(*result)</code>. Printing the list itself adds brackets and commas.</p>}
+          <p>Your output</p><pre>{example.output || '(no output)'}</pre>
           <p>Expected output</p><pre>{problem.examples[index]?.expected || '(empty)'}</pre>
         </section>)}
         {error && <p role="alert">{error}</p>}
