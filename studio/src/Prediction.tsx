@@ -14,7 +14,7 @@ export function Prediction({ reduced }: { reduced: boolean }) {
   const [guess, setGuess] = useState<Guess | null>(null)
   const revealed = guess !== null
   return (
-    <section className="opening" aria-labelledby="lesson-title">
+    <section className="opening" id="lesson-introduction" aria-labelledby="lesson-title">
       <div className="opening-copy">
         <p className="algorithm-name">Merge sort</p>
         <h1 id="lesson-title">Which 2<br />goes first?</h1>

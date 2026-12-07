@@ -39,6 +39,7 @@ export function ChallengeWorkspace({ path }: { path: string }) {
     return fixtureActors.find(option => option === saved) ?? 'student'
   })
   const methods = useRequest<AuthMethods>(null, '/auth/methods')
+  const pythonJudge = useRequest<{ available: boolean }>(null, '/python/status')
   const actor = methods.data?.fixtures ? selectedFixture : null
   const profile = useRequest<Profile>(actor, '/me')
   const canTeach = profile.data?.roles.some(role => ['ta', 'professor', 'admin'].includes(role))
@@ -52,6 +53,8 @@ export function ChallengeWorkspace({ path }: { path: string }) {
       <div className="practice-bar">
         <nav aria-label="Practice workspace">
           <a href="/challenges">Challenges</a>
+          {pythonJudge.data?.available && <a href="/challenges/python">Python challenges</a>}
+          {canTeach && pythonJudge.data?.available && <a href="/practice/teaching/python">Python authoring</a>}
           {profile.data && <a href="/practice/history">Attempt history</a>}
           {canTeach && <a href="/practice/teaching">Teaching</a>}
           {isAdmin && <a href="/practice/access">Access</a>}
@@ -73,7 +76,7 @@ export function ChallengeWorkspace({ path }: { path: string }) {
       {challengeId && <ChallengeDetail key={(profile.data?.id ?? actor ?? 'visitor') + challengeId} actor={actor} id={challengeId} profile={profile.data} signInHref={signInHref} />}
       {path === '/practice/history' && (profile.data ? <History key={profile.data.id} actor={actor} /> : profile.status === 401 && <a href={signInHref}>Sign in to view your attempts</a>)}
       {attemptId && (profile.data ? <AttemptDetail key={profile.data.id + attemptId} actor={actor} id={attemptId} /> : profile.status === 401 && <a href={signInHref}>Sign in to view this attempt</a>)}
-      {path === '/practice/teaching' && (canTeach ? <Teaching key={actor} actor={actor} /> : <p>Teaching access is required.</p>)}
+      {path.startsWith('/practice/teaching') && (canTeach ? <Teaching key={path} actor={actor} path={path} /> : <p>Teaching access is required.</p>)}
       {path === '/practice/access' && (isAdmin ? <Access key={actor} actor={actor} fixture={!!profile.data?.fixture} /> : <p>Administrator access is required.</p>)}
     </div>
   )
@@ -261,17 +264,6 @@ function ChallengeDetail({ actor, id, profile, signInHref }: { actor: Actor; id:
 
 function History({ actor }: { actor: Actor }) {
   const result = useRequest<{ items: Receipt[] }>(actor, '/attempts')
-  const [message, setMessage] = useState('')
-  const [refresh, setRefresh] = useState(0)
-  const roleRequests = useRequest<{ items: { status: string }[] }>(actor, '/role-requests', refresh)
-  const profile = useRequest<Profile>(actor, '/me')
-  async function requestRole() {
-    try {
-      await request(actor, '/role-requests', 'POST', { role: 'ta', reason: 'I would like to help review practice challenges.' })
-      setMessage('TA request sent.')
-      setRefresh(value => value + 1)
-    } catch (error) { setMessage(error instanceof Error ? error.message : 'Try again.') }
-  }
   return (
     <>
       <h1>Attempt history</h1>
@@ -284,11 +276,7 @@ function History({ actor }: { actor: Actor }) {
           </li>
         ))}</ul>
       ) : <p>Your submitted answers will appear here.</p>}</Result>
-      {profile.data?.roles.includes('student') && <section className="challenge-card"><h2>Teaching access</h2>
-        <Result {...roleRequests}>{({ items }) => items.length > 0 ? <p>Latest request: {items.at(-1)?.status}</p> : <p>Request TA access to help with practice challenges.</p>}</Result>
-        {!profile.data.roles.includes('ta') && <button className="text-action" onClick={() => void requestRole()}>Request TA access</button>}
-        {message && <p role="status">{message}</p>}
-      </section>}
+      <a href="/profile">View my profile and request teaching access</a>
       <PracticeAchievements actor={actor} />
     </>
   )
@@ -312,41 +300,61 @@ function toEditable(entry: Case): EditableCase {
   return { input: entry.input.join(', '), expected: entry.expected.join(', '), public: entry.public }
 }
 
-function Teaching({ actor }: { actor: Actor }) {
+function Teaching({ actor, path }: { actor: Actor; path: string }) {
   const [refresh, setRefresh] = useState(0)
   const result = useRequest<{ items: Draft[] }>(actor, '/staff/challenges', refresh)
-  const [selected, setSelected] = useState<Draft>()
+  const editId = path.match(/^\/practice\/teaching\/challenges\/([^/]+)\/edit$/)?.[1]
+  const reviewId = path.match(/^\/practice\/teaching\/challenges\/([^/]+)\/review$/)?.[1]
+  const isNew = path === '/practice/teaching/new'
+  const selectedId = editId ?? reviewId
   return (
     <>
-      <h1>Teaching</h1>
-      <p className="challenge-note">Save a draft, preview its public examples and publish a revision when it is ready.</p>
-      <div className="challenge-columns">
-        <section className="challenge-card"><h2>Drafts</h2>
-          <button className="text-action" onClick={() => setSelected(undefined)}>New draft</button>
-          <Result {...result}>{({ items }) => items.length ? <ul>{items.map(draft => (
-            <li key={draft.id}><button className="text-action" onClick={() => setSelected(draft)}>{draft.title}</button></li>
-          ))}</ul> : <p>No drafts yet.</p>}</Result>
-        </section>
-        <DraftEditor key={selected?.id ?? 'new'} actor={actor} draft={selected} onChange={updated => {
-          setSelected(updated)
-          setRefresh(value => value + 1)
-        }} />
-      </div>
-      <TeachingFeedback actor={actor} />
+      <nav className="authoring-crumb" aria-label="Teaching navigation"><a href="/practice/teaching">Teaching</a>{selectedId && <><span aria-hidden="true">/</span><span>{reviewId ? 'Publication review' : 'Edit challenge'}</span></>}</nav>
+      {!selectedId && !isNew && <TeachingDashboard {...result} />}
+      {isNew && <DraftEditor actor={actor} onSaved={() => setRefresh(value => value + 1)} />}
+      {editId && <DraftRoute key={editId} actor={actor} id={editId} mode="edit" onSaved={() => setRefresh(value => value + 1)} />}
+      {reviewId && <DraftRoute key={reviewId} actor={actor} id={reviewId} mode="review" onSaved={() => setRefresh(value => value + 1)} />}
+      {!selectedId && !isNew && <TeachingFeedback actor={actor} />}
     </>
   )
 }
 
-function DraftEditor({ actor, draft, onChange }: { actor: Actor; draft?: Draft; onChange: (draft: Draft) => void }) {
-  const [title, setTitle] = useState(draft?.title ?? '')
-  const [description, setDescription] = useState(draft?.description ?? '')
-  const [cases, setCases] = useState<EditableCase[]>(draft?.cases.map(toEditable) ?? [{ input: '', expected: '', public: true }])
+function TeachingDashboard({ data, error }: { data: { items: Draft[] } | undefined; error: string }) {
+  return <>
+    <header className="authoring-heading"><div><p className="challenge-meta">STAFF WORKSPACE</p><h1>Teaching</h1><p className="challenge-note">Create a challenge, check its examples, then publish a version for students.</p></div><a className="practice-action" href="/practice/teaching/new">New challenge</a></header>
+    <Result data={data} error={error}>{({ items }) => {
+      const drafts = items.filter(item => item.published_version === null)
+      const published = items.filter(item => item.published_version !== null)
+      return <div className="authoring-lists">
+        <section className="challenge-card"><h2>Drafts</h2><p className="challenge-note">Continue editing or review a draft before publishing.</p>
+          {drafts.length ? <ul className="authoring-list">{drafts.map(item => <li key={item.id}><div><strong>{item.title || 'Untitled challenge'}</strong><span>Merge Sort · Draft</span></div><a className="text-action" href={`/practice/teaching/challenges/${item.id}/edit`}>Continue editing <ArrowRight size={16} aria-hidden="true" /></a></li>)}</ul> : <p>No drafts yet. Start with a title and a worked example.</p>}
+        </section>
+        <section className="challenge-card"><h2>Published challenges</h2><p className="challenge-note">Published versions stay fixed. Editing creates a new draft for the next revision.</p>
+          {published.length ? <ul className="authoring-list">{published.map(item => <li key={item.id}><div><strong>{item.title}</strong><span>Merge Sort · Current revision {item.published_version}</span></div><a className="text-action" href={`/practice/teaching/challenges/${item.id}/edit`}>Edit next revision <ArrowRight size={16} aria-hidden="true" /></a></li>)}</ul> : <p>No challenges have been published.</p>}
+        </section>
+      </div>
+    }}</Result>
+  </>
+}
+
+function DraftRoute({ actor, id, mode, onSaved }: { actor: Actor; id: string; mode: 'edit' | 'review'; onSaved: () => void }) {
+  const result = useRequest<Draft>(actor, '/staff/challenges/' + encodeURIComponent(id))
+  return <Result {...result}>{draft => mode === 'review'
+    ? <PublicationReview actor={actor} draft={draft} onSaved={onSaved} />
+    : <DraftEditor actor={actor} draft={draft} onSaved={onSaved} />}</Result>
+}
+
+function DraftEditor({ actor, draft, onSaved }: { actor: Actor; draft?: Draft; onSaved: () => void }) {
+  const [savedDraft, setSavedDraft] = useState(draft)
+  const [title, setTitle] = useState(savedDraft?.title ?? '')
+  const [description, setDescription] = useState(savedDraft?.description ?? '')
+  const [cases, setCases] = useState<EditableCase[]>(savedDraft?.cases.map(toEditable) ?? [{ input: '', expected: '', public: true }])
   const [feedback, setFeedback] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [dirty, setDirty] = useState(!draft)
+  const [validation, setValidation] = useState<string[]>()
   const [preview, setPreview] = useState(false)
-  const [publicationId, setPublicationId] = useState<number>()
 
   async function save(event: FormEvent) {
     event.preventDefault()
@@ -355,60 +363,115 @@ function DraftEditor({ actor, draft, onChange }: { actor: Actor; draft?: Draft; 
     setBusy(true)
     try {
       const validCases = cases.map(entry => ({ input: parseIntegers(entry.input), expected: parseIntegers(entry.expected), public: entry.public }))
-      if (!validCases.some(entry => entry.public)) throw new Error('Add at least one public example.')
-      const updated = await request<Draft>(actor, '/staff/challenges' + (draft ? '/' + draft.id : ''), draft ? 'PUT' : 'POST', {
-        title, description, template: 'merge-sort', cases: validCases, revision: draft?.revision,
+      if (!title.trim()) throw new Error('Add a title.')
+      if (!description.trim()) throw new Error('Add instructions for students.')
+      if (validCases.length < 2) throw new Error('Add at least two cases: one public example and one hidden test.')
+      if (!validCases.some(entry => entry.public)) throw new Error('Mark at least one example as visible to students.')
+      if (!validCases.some(entry => !entry.public)) throw new Error('Keep at least one hidden test for checking submissions.')
+      if (validCases.some(entry => JSON.stringify(entry.expected) !== JSON.stringify([...entry.input].sort((a, b) => a - b)))) throw new Error('Each expected order must contain the same values in ascending order as its input.')
+      const updated = await request<Draft>(actor, '/staff/challenges' + (savedDraft ? '/' + savedDraft.id : ''), savedDraft ? 'PUT' : 'POST', {
+        title, description, template: 'merge-sort', cases: validCases, revision: savedDraft?.revision,
       })
-      onChange(updated)
+      if (!savedDraft) window.location.assign(`/practice/teaching/challenges/${updated.id}/edit`)
+      setSavedDraft(updated)
+      onSaved()
       setDirty(false)
+      setValidation(undefined)
       setFeedback('Draft saved.')
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not save.') }
     finally { setBusy(false) }
   }
 
-  async function publish() {
-    if (!draft || !window.confirm('Publish this revision for students?')) return
+  function validate() {
+    const issues: string[] = []
+    if (!title.trim()) issues.push('Add a title.')
+    if (!description.trim()) issues.push('Add instructions for students.')
+    if (cases.length < 2) issues.push('Add at least two cases.')
+    let parsed: Case[] = []
+    try { parsed = cases.map(entry => ({ input: parseIntegers(entry.input), expected: parseIntegers(entry.expected), public: entry.public })) }
+    catch (failure) { issues.push(failure instanceof Error ? failure.message : 'Check the case values.') }
+    if (parsed.length === cases.length && !parsed.some(entry => entry.public)) issues.push('Mark at least one example visible to students.')
+    if (parsed.length === cases.length && !parsed.some(entry => !entry.public)) issues.push('Add at least one hidden test.')
+    if (parsed.some(entry => JSON.stringify(entry.expected) !== JSON.stringify([...entry.input].sort((a, b) => a - b))) && !issues.some(item => item.includes('values'))) issues.push('Expected output must be the input values sorted in ascending order.')
+    setValidation(issues)
     setError('')
-    setFeedback('')
-    setBusy(true)
-    try {
-      const result = await request<{ version: number; publication_id: number }>(actor, '/staff/challenges/' + draft.id + '/publish', 'POST', { revision: draft.revision })
-      setPublicationId(result.publication_id)
-      const updated = await request<Draft>(actor, '/staff/challenges/' + draft.id)
-      onChange(updated)
-      setFeedback('Published revision ' + result.version + '.')
-    } catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not publish.') }
-    finally { setBusy(false) }
+    setFeedback(issues.length ? 'Fix the items below before continuing.' : 'All checks passed. Save the draft, then review the student view before publishing.')
   }
 
   return (
-    <div>
-    <form className="challenge-card challenge-form" onSubmit={event => void save(event)} onChange={() => setDirty(true)}>
-      <h2>{draft ? 'Edit draft' : 'New draft'}</h2>
-      {draft?.published_version && <p>Published revision {draft.published_version}</p>}
-      <label className="challenge-field">Title<input required value={title} onChange={event => setTitle(event.target.value)} /></label>
-      <label className="challenge-field">Instructions<textarea required value={description} onChange={event => setDescription(event.target.value)} /></label>
-      {cases.map((entry, index) => (
-        <fieldset key={index}>
-          <legend>Case {index + 1}</legend>
-          <label className="challenge-field">Unsorted values<input required value={entry.input} onChange={event => setCases(cases.map((item, position) => position === index ? { ...item, input: event.target.value } : item))} /></label>
-          <label className="challenge-field">Expected order<input required value={entry.expected} onChange={event => setCases(cases.map((item, position) => position === index ? { ...item, expected: event.target.value } : item))} /></label>
-          <label><input type="checkbox" checked={entry.public} onChange={event => setCases(cases.map((item, position) => position === index ? { ...item, public: event.target.checked } : item))} /> Visible to students</label>
-        </fieldset>
-      ))}
-      <div className="practice-actions">
-        <button type="button" className="text-action" onClick={() => { setCases([...cases, { input: '', expected: '', public: false }]); setDirty(true) }}>Add case</button>
-        <button type="submit" className="practice-action" disabled={busy}>Save draft</button>
-        <button type="button" className="text-action" onClick={() => setPreview(!preview)}>{preview ? 'Close preview' : 'Preview'}</button>
-        <button type="button" className="practice-action" disabled={!draft || dirty || busy} onClick={() => void publish()}>Publish</button>
+    <>
+      <header className="authoring-heading"><div><p className="challenge-meta">{savedDraft ? 'EDIT CHALLENGE' : 'NEW CHALLENGE'} · MERGE SORT</p><h1>{savedDraft ? 'Challenge draft' : 'Create a challenge'}</h1><p className="challenge-note">Write the prompt, add examples and hidden tests, then check the student view.</p></div></header>
+      <ol className="authoring-steps" aria-label="Challenge creation steps"><li aria-current="step">1 <span>Write</span></li><li>2 <span>Check</span></li><li>3 <span>Publish</span></li></ol>
+      <div className="challenge-columns authoring-editor-layout">
+        <form className="challenge-card challenge-form" onSubmit={event => void save(event)} onChange={() => setDirty(true)}>
+          <section className="authoring-section"><p className="challenge-meta">01 · THE PROBLEM</p><h2>What will students solve?</h2>
+            <label className="challenge-field">Challenge title<input required maxLength={120} value={title} onChange={event => setTitle(event.target.value)} placeholder="For example, Sort a small array" /></label>
+            <label className="challenge-field">Instructions<textarea required maxLength={4000} value={description} onChange={event => setDescription(event.target.value)} placeholder="Tell students what they need to do and what result to return." /></label>
+          </section>
+          <section className="authoring-section"><p className="challenge-meta">02 · CASES</p><h2>Give students something to try</h2><p>Every input needs its sorted output. Public examples are shown on the challenge. Hidden tests are used for checking and stay private.</p>
+            {cases.map((entry, index) => (
+              <fieldset className="authoring-case" key={index}><legend>{entry.public ? 'Public example' : 'Hidden test'} {index + 1}</legend>
+                <label className="challenge-field">Input values<input required inputMode="numeric" value={entry.input} onChange={event => setCases(cases.map((item, position) => position === index ? { ...item, input: event.target.value } : item))} placeholder="4, 2, 7, 2" /></label>
+                <label className="challenge-field">Expected sorted values<input required inputMode="numeric" value={entry.expected} onChange={event => setCases(cases.map((item, position) => position === index ? { ...item, expected: event.target.value } : item))} placeholder="2, 2, 4, 7" /></label>
+                <div className="authoring-case-actions"><label><input type="checkbox" checked={entry.public} onChange={event => setCases(cases.map((item, position) => position === index ? { ...item, public: event.target.checked } : item))} /> Show this case to students</label>
+                  {cases.length > 1 && <button type="button" className="text-action" onClick={() => setCases(cases.filter((_, position) => position !== index))}>Remove case</button>}</div>
+              </fieldset>
+            ))}
+            <button type="button" className="text-action" onClick={() => setCases([...cases, { input: '', expected: '', public: false }])}>+ Add another case</button>
+          </section>
+          <div className="authoring-actions"><button type="button" className="problem-run" onClick={validate}>Validate draft</button><button type="submit" className="practice-action" disabled={busy}>{busy ? 'Saving…' : 'Save draft'}</button>{savedDraft && <a className={`text-action ${dirty ? 'is-disabled' : ''}`} aria-disabled={dirty} href={dirty ? undefined : `/practice/teaching/challenges/${savedDraft.id}/review`}>Review publication <ArrowRight size={16} aria-hidden="true" /></a>}<a className="text-action" href="/practice/teaching">Cancel</a></div>
+          {validation && <div className={`authoring-validation ${validation.length ? 'has-issues' : 'is-valid'}`} role="status"><h3>{validation.length ? 'Needs attention' : 'Ready to review'}</h3>{validation.length ? <ul>{validation.map((item, index) => <li key={index}>{item}</li>)}</ul> : <p>Inputs and expected outputs match. Save the draft to open publication review.</p>}</div>}
+          {error && <p className="challenge-error" role="alert">{error}</p>}{feedback && <p role="status">{feedback}</p>}
+        </form>
+        <aside className="challenge-card authoring-preview"><p className="challenge-meta">STUDENT VIEW</p><h2>Preview</h2><p>This is how the challenge prompt and public examples will read.</p>
+          <button type="button" className="text-action" aria-expanded={preview} onClick={() => setPreview(!preview)}>{preview ? 'Hide preview' : 'Show preview'}</button>
+          {preview && <section className="student-preview"><span>Merge Sort · Practice</span><h3>{title || 'Challenge title'}</h3><p>{description || 'Your instructions will appear here.'}</p><h4>Examples</h4>{cases.filter(entry => entry.public).map((entry, index) => <div className="preview-example" key={index}><strong>Example {index + 1}</strong><p>Input <code>[{entry.input || '…'}]</code></p><p>Output <code>[{entry.expected || '…'}]</code></p></div>)}{!cases.some(entry => entry.public) && <p>No public examples yet.</p>}</section>}
+          <div className="authoring-template"><strong>Template</strong><p>Merge Sort</p><span>Other algorithm templates will appear here when their challenge checkers are available.</span></div>
+        </aside>
       </div>
-      {preview && <section aria-label="Student preview"><h3>{title || 'Untitled challenge'}</h3><p>{description}</p>{cases.filter(entry => entry.public).map((entry, index) => <p key={index}>{entry.input} → {entry.expected}</p>)}</section>}
-      {error && <p className="challenge-error" role="alert">{error}</p>}
-      {feedback && <p role="status">{feedback}</p>}
-    </form>
-    {publicationId !== undefined && <PracticeResources actor={actor} path={'/publications/' + publicationId + '/resources'} upload />}
-    </div>
+    </>
   )
+}
+
+function PublicationReview({ actor, draft, onSaved }: { actor: Actor; draft: Draft; onSaved: () => void }) {
+  const [error, setError] = useState('')
+  const [feedback, setFeedback] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [publicationId, setPublicationId] = useState<number>()
+  const issues = publicationIssues(draft)
+  async function publish() {
+    setBusy(true); setError(''); setFeedback('')
+    try {
+      const result = await request<{ version: number; publication_id: number }>(actor, `/staff/challenges/${draft.id}/publish`, 'POST', { revision: draft.revision })
+      setPublicationId(result.publication_id)
+      setFeedback(`Revision ${result.version} is now published. Students will see this version.`)
+      onSaved()
+    } catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not publish this revision.') }
+    finally { setBusy(false) }
+  }
+  return <>
+    <header className="authoring-heading"><div><p className="challenge-meta">PUBLICATION REVIEW · MERGE SORT</p><h1>Review before publishing</h1><p className="challenge-note">Check what students will see and confirm the version change.</p></div></header>
+    <ol className="authoring-steps" aria-label="Challenge creation steps"><li>1 <span>Write</span></li><li aria-current="step">2 <span>Check</span></li><li>3 <span>Publish</span></li></ol>
+    <div className="challenge-columns authoring-review-layout"><section className="challenge-card"><p className="challenge-meta">STUDENT VIEW</p><h2>{draft.title}</h2><p className="problem-description">{draft.description}</p><h3>Public examples</h3>{draft.cases.filter(item => item.public).map((item, index) => <div className="preview-example" key={index}><strong>Example {index + 1}</strong><p>Input <code>[{item.input.join(', ')}]</code></p><p>Output <code>[{item.expected.join(', ')}]</code></p></div>)}
+      <h3>Protected tests</h3><p>{draft.cases.filter(item => !item.public).length} hidden {draft.cases.filter(item => !item.public).length === 1 ? 'test' : 'tests'} will be used to check answers. Students will not see their inputs or expected outputs.</p>
+      </section><aside className="challenge-card"><p className="challenge-meta">VERSION CHANGE</p><h2>{draft.published_version ? `Revision ${draft.published_version} → ${draft.published_version + 1}` : 'First publication'}</h2><p>Publishing saves an immutable version. Existing student attempts stay attached to the version they answered.</p>
+        {issues.length ? <div className="authoring-validation has-issues"><h3>Resolve before publishing</h3><ul>{issues.map(item => <li key={item}>{item}</li>)}</ul></div> : <p className="authoring-validation is-valid">Draft checks passed.</p>}
+        {error && <p className="challenge-error" role="alert">{error}</p>}{feedback && <p role="status">{feedback}</p>}
+        {!feedback && <div className="authoring-actions"><a className="problem-run" href={`/practice/teaching/challenges/${draft.id}/edit`}>Back to edit</a><button className="practice-action" disabled={busy || issues.length > 0} onClick={() => void publish()}>{busy ? 'Publishing…' : 'Publish revision'}</button></div>}
+      </aside></div>
+    {publicationId !== undefined && <PracticeResources actor={actor} path={'/publications/' + publicationId + '/resources'} upload />}
+    <p><a className="text-action" href="/practice/teaching">Back to teaching dashboard</a></p>
+  </>
+}
+
+function publicationIssues(draft: Draft): string[] {
+  const issues: string[] = []
+  if (!draft.title.trim()) issues.push('Add a challenge title.')
+  if (!draft.description.trim()) issues.push('Add student instructions.')
+  if (!draft.cases.some(item => item.public)) issues.push('Add at least one public example.')
+  if (!draft.cases.some(item => !item.public)) issues.push('Add at least one hidden test.')
+  if (draft.cases.some(item => JSON.stringify(item.expected) !== JSON.stringify([...item.input].sort((a, b) => a - b)))) issues.push('Expected outputs must be the input values in ascending order.')
+  return issues
 }
 
 type RoleRequest = { id: string; user_id?: string; user_name?: string; status: string; reason?: string }
@@ -444,9 +507,9 @@ function Access({ actor, fixture }: { actor: Actor; fixture: boolean }) {
   return (
     <>
       <h1>Access</h1>
-      <section className="challenge-card"><h2>TA requests</h2>
+      <section className="challenge-card"><h2>TA/TF requests</h2>
         <Result {...result}>{({ items }) => items.length ? <ul>{items.map(entry => (
-          <li key={entry.id}><strong>{entry.user_name ?? entry.user_id ?? entry.id}</strong><p>{entry.reason} · {entry.status}</p>
+          <li key={entry.id}><strong>{entry.user_name ?? entry.user_id ?? entry.id}</strong><p>{entry.reason ?? "No reason recorded"} · {entry.status}</p>
             {entry.status === 'pending' && <div className="practice-actions">
               <button className="practice-action" disabled={busy} onClick={() => void decide(entry.id, 'approve')}>Approve</button>
               <button className="text-action" disabled={busy} onClick={() => void decide(entry.id, 'decline')}>Decline</button>
@@ -468,7 +531,7 @@ function Access({ actor, fixture }: { actor: Actor; fixture: boolean }) {
           </label>
           <label className="challenge-field">Role
             <select value={role} onChange={event => setRole(event.target.value === 'professor' ? 'professor' : 'ta')}>
-              <option value="ta">TA</option><option value="professor">Professor</option>
+              <option value="ta">TA/TF</option><option value="professor">Professor</option>
             </select>
           </label>
           <button className="practice-action" disabled={busy || !user} onClick={() => void changeRole('POST')}>Grant role</button>

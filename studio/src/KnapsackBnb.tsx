@@ -52,7 +52,7 @@ export function KnapsackBnb() {
 
   return (
     <div className="shell study-lesson">
-      <header className="study-intro">
+      <header className="study-intro" id="lesson-introduction">
         <p className="guide-label">Branch and bound · Best-first search</p>
         <h1>Which packing can still win?</h1>
         <p>Compare a branch’s best possible value with a packing you can actually carry. Skip a branch once it cannot beat that packing.</p>

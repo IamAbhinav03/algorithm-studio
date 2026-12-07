@@ -26,6 +26,7 @@
 .catalogue-art svg { display: block; width: min(100%, 244px); height: auto; }
 .catalogue-art rect { fill: #fffdf8; stroke: var(--ink); stroke-width: 1.2; }
 .catalogue-art text { text-anchor: middle; fill: var(--ink); font: 660 20px var(--display); }
+.catalogue-art .preview-compact-value { font: 600 11px var(--mono); }
 .catalogue-art .preview-label { font: 500 11px var(--mono); }
 .preview-guide { fill: none; stroke: var(--action); stroke-width: 1.35; stroke-dasharray: 4 3; }
 .catalogue-art :is(.preview-left rect, rect.preview-left) { fill: var(--left); }

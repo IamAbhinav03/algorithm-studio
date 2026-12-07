@@ -6,7 +6,7 @@ function Tile({ x, y, value, tone }: { x: number; y: number; value?: number; ton
   return (
     <g transform={`translate(${x} ${y})`} className={tone ? 'preview-' + tone : undefined}>
       <rect x="-17" y="-16" width="34" height="32" rx="4" />
-      {value !== undefined && <text y="6">{value}</text>}
+      {value !== undefined && <text className={String(value).length > 3 ? 'preview-compact-value' : undefined} y="6">{value}</text>}
     </g>
   )
 }

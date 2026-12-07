@@ -11,6 +11,8 @@ from psycopg.types.json import Jsonb
 from .db import DatabaseUnavailable, connect
 from .auth import Identity, actor, request_identity, router as auth_router
 
+from .profiles import record_learning_day, router as profile_router
+from .python_challenges import router as python_router
 from .resource_files import delete_pdf, download_pdf, save_pdf
 
 site_dir = Path(__file__).resolve().parents[1] / 'site'
@@ -22,6 +24,8 @@ app = FastAPI(
     openapi_url=None if has_site else '/openapi.json',
 )
 app.include_router(auth_router)
+app.include_router(profile_router)
+app.include_router(python_router)
 
 
 @app.exception_handler(DatabaseUnavailable)
@@ -90,11 +94,23 @@ def health(): return {'status':'ok'}
 def me(identity: Identity = Depends(request_identity)):
     with connect() as conn: return actor(conn.cursor(), identity)
 
+class TeachingRoleRequest(BaseModel):
+    reason: str = Field(max_length=1000)
+
+
 @app.post('/api/role-requests', status_code=201)
-def request_role(identity: Identity = Depends(request_identity)):
+def request_role(body: TeachingRoleRequest | None = None, identity: Identity = Depends(request_identity)):
     with connect() as conn, conn.cursor() as cur:
-        user = actor(cur, identity); require(user,'student')
-        cur.execute("INSERT INTO role_requests(user_id) VALUES (%s) ON CONFLICT (user_id) WHERE status='pending' DO NOTHING RETURNING *", (user['id'],))
+        user = actor(cur, identity)
+        require(user, 'student')
+        reason = body.reason.strip() if body else ''
+        if len(reason) < 20 or not any(character.isalnum() for character in reason):
+            raise HTTPException(422, 'Use at least 20 characters to explain why you want TA/TF access')
+        if set(user['roles']).intersection({'ta', 'professor', 'admin'}):
+            raise HTTPException(409, 'This account already has teaching access')
+        cur.execute("INSERT INTO role_requests(user_id,reason) VALUES (%s,%s) "
+                    "ON CONFLICT (user_id) WHERE status='pending' DO NOTHING RETURNING *",
+                    (user['id'], reason))
         row = cur.fetchone()
         if not row: raise HTTPException(409, 'A request is already pending')
         return row
@@ -270,7 +286,9 @@ def submit(challenge_id: int, body: Submission, identity: Identity = Depends(req
             rubric='first-public-case' if body.answer is not None else 'all-public-cases'
         score=round(100 * passed / scored_cases)
         cur.execute("INSERT INTO attempts(student_id,submission_id,challenge_id,publication_id,answer,status,score,rubric,scored_cases,total_cases) VALUES (%s,%s,%s,%s,%s,'scored',%s,%s,%s,%s) RETURNING *",(user['id'],body.submission_id,challenge_id,body.publication_id,Jsonb(submitted),score,rubric,scored_cases,total_cases))
-        return receipt(cur.fetchone())
+        saved = cur.fetchone()
+        record_learning_day(cur, user['id'])
+        return receipt(saved)
 
 @app.get('/api/attempts')
 def attempts(identity: Identity = Depends(request_identity)):

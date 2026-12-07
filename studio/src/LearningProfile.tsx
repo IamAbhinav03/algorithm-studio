@@ -1,0 +1,121 @@
+import { useEffect, useState } from 'react'
+import { request, RequestError, type Actor, type Profile } from './challenge-api'
+import { lessons } from './lesson-catalogue'
+
+type Progress = { display_name: string | null; lessons: string[]; quizzes_solved: number; challenges: number; streak: number }
+type OwnProgress = Progress & { id: string; visible: boolean }
+
+export function RoleRequestForm({ actor }: { actor: Actor }) {
+  const [status, setStatus] = useState('')
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    request<{ items: { status: string }[] }>(actor, '/role-requests').then(result => {
+      if (active) setStatus(result.items.at(-1)?.status ?? '')
+    }, () => {})
+    return () => { active = false }
+  }, [actor])
+
+  return <section className="challenge-card practice-extra">
+    <h2>Teaching access</h2>
+    {status && <p role="status">Latest request: {status}</p>}
+    {status !== 'pending' && status !== 'approved' && <form onSubmit={async event => {
+      event.preventDefault()
+      setBusy(true)
+      setError('')
+      try {
+        await request(actor, '/role-requests', 'POST', { reason })
+        setStatus('pending')
+        setReason('')
+      } catch (failure) {
+        setError(failure instanceof Error ? failure.message : 'Could not send the request.')
+      } finally { setBusy(false) }
+    }}>
+      <label className="challenge-field">Why would you like TA/TF access?
+        <textarea value={reason} onChange={event => setReason(event.target.value)} minLength={20} maxLength={1000} required />
+      </label>
+      <button type="submit" className="practice-action" disabled={busy || reason.trim().length < 20}>Request TA/TF access</button>
+    </form>}
+    {error && <p role="alert">{error}</p>}
+  </section>
+}
+
+export function LearningProfile({ publicId, account, actor }: { publicId?: string; account?: Profile; actor: Actor }) {
+  const [progress, setProgress] = useState<Progress>()
+  const [own, setOwn] = useState<OwnProgress>()
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [displayName, setDisplayName] = useState('')
+  const [visible, setVisible] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    const endpoint = publicId ? '/profiles/' + encodeURIComponent(publicId) : '/profile'
+    Promise.resolve(publicId ? request<Progress>(null, endpoint) : request<OwnProgress>(actor, endpoint))
+      .then(data => {
+        if (!active) return
+        setProgress(data)
+        if ('visible' in data) {
+          const mine = data as OwnProgress
+          setOwn(mine)
+          setDisplayName(mine.display_name ?? '')
+          setVisible(mine.visible)
+        }
+      }, failure => {
+        if (!active) return
+        setError(!publicId && failure instanceof RequestError && failure.status === 401
+          ? 'Sign in to view your learning profile.' : failure.message)
+      })
+    return () => { active = false }
+  }, [actor, publicId])
+
+  if (!progress) return <section className="shell challenge-workspace">
+    <h1>{publicId ? 'Public profile' : 'My profile'}</h1>
+    {error ? <><p role="alert">{error}</p>{!publicId && <a href="/sign-in?next=/profile">Sign in</a>}</> : <p role="status">Loading…</p>}
+  </section>
+
+  return <section className="shell challenge-workspace">
+    <h1>{publicId ? progress.display_name : 'My profile'}</h1>
+    <dl className="learning-stats">
+      <div><dt>Day streak</dt><dd>{progress.streak}</dd></div>
+      <div><dt>Lessons explored</dt><dd>{progress.lessons.length}</dd></div>
+      <div><dt>Questions solved</dt><dd>{progress.quizzes_solved}</dd></div>
+      <div><dt>Challenges attempted</dt><dd>{progress.challenges}</dd></div>
+    </dl>
+    <section className="challenge-card">
+      <h2>Lessons explored</h2>
+      {progress.lessons.length ? <ul>{progress.lessons.map(slug => {
+        const href = '/lessons/' + slug
+        return <li key={slug}><a href={href}>{lessons.find(lesson => lesson.href === href)?.title ?? slug}</a></li>
+      })}</ul> : <p>Lesson activity will appear here.</p>}
+    </section>
+    {own && <>
+      <p className="challenge-note">Use a visualizer, solve a question or submit a challenge to keep your streak going. Days follow Ashoka campus time.</p>
+      <form className="challenge-card practice-extra" onSubmit={async event => {
+        event.preventDefault()
+        setBusy(true)
+        setNotice('')
+        try {
+          const settings = await request<Pick<OwnProgress, 'visible' | 'display_name'>>(actor, '/profile', 'PUT', { visible, display_name: displayName })
+          setOwn({ ...own, ...settings })
+          setNotice(settings.visible ? 'Your public profile is available.' : 'Your profile is private.')
+        } catch (failure) { setNotice(failure instanceof Error ? failure.message : 'Could not save visibility.') }
+        finally { setBusy(false) }
+      }}>
+        <h2>Sharing</h2>
+        <p>Sharing publishes your display name, the lesson list and the four totals above.</p>
+        <label className="challenge-field">Public display name<input value={displayName} maxLength={48} onChange={event => setDisplayName(event.target.value)} /></label>
+        <label><input type="checkbox" checked={visible} onChange={event => setVisible(event.target.checked)} /> Enable public profile</label>
+        <div className="practice-actions"><button className="practice-action" disabled={busy}>Save sharing settings</button>
+          {own.visible && <a href={'/profiles/' + encodeURIComponent(own.id)}>Open public profile</a>}
+        </div>
+        {notice && <p role="status">{notice}</p>}
+      </form>
+      {account?.roles.includes('student') && !account.roles.some(role => ['ta', 'professor', 'admin'].includes(role)) && <RoleRequestForm actor={actor} />}
+    </>}
+  </section>
+}

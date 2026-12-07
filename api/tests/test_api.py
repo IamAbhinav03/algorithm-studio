@@ -35,8 +35,8 @@ def client(monkeypatch):
 def test_roles_and_fixture_gating(client,monkeypatch):
     student={'X-Studio-Actor':'student'}; admin={'X-Studio-Actor':'admin'}
     assert client.get('/api/me',headers=student).json()['roles']==['student']
-    req=client.post('/api/role-requests',headers=student).json()
-    assert client.post('/api/role-requests',headers=student).status_code==409
+    req=client.post('/api/role-requests',headers=student,json={'reason':'Help students review and practise algorithms.'}).json()
+    assert client.post('/api/role-requests',headers=student,json={'reason':'Help students review and practise algorithms.'}).status_code==409
     assert client.post(f"/api/role-requests/{req['id']}/approve",headers=student).status_code==403
     assert client.post(f"/api/role-requests/{req['id']}/approve",headers=admin).status_code==200
     assert 'ta' in client.get('/api/me',headers=student).json()['roles']
@@ -157,7 +157,7 @@ def test_password_session_access_csrf_logout_and_fixture_boundary(client, monkey
     user = client.get('/api/me', headers={'X-Studio-Actor': 'admin'}).json()
     assert user['id'] == user_id and user['roles'] == ['student'] and user['fixture'] is False
     assert client.post('/api/role-requests', headers={**headers, 'Origin': 'https://outside.example'}).status_code == 403
-    assert client.post('/api/role-requests', headers=headers).status_code == 201
+    assert client.post('/api/role-requests', headers=headers, json={'reason':'Help students review and practise algorithms.'}).status_code == 201
     assert client.get('/api/admin/accounts').status_code == 403
 
     assert client.post('/api/auth/logout', headers=headers).status_code == 204
@@ -260,3 +260,76 @@ def test_https_disables_loopback_methods_and_sets_host_cookie(client, monkeypatc
     assert cookie.startswith('__Host-studio-session=')
     assert 'HttpOnly' in cookie and 'Secure' in cookie and 'Path=/' in cookie
     assert 'Domain=' not in cookie
+
+
+def test_learning_profile_visibility_counts_and_reasons(client):
+    student = {'X-Studio-Actor': 'student'}
+    admin = {'X-Studio-Actor': 'admin'}
+    assert client.get('/api/profiles/student').status_code == 404
+    assert client.post('/api/learning/merge-sort', headers=student).status_code == 204
+    assert client.post('/api/learning/merge-sort/answer', headers=student, json={'question': 1, 'choice': 0}).json() == {'correct': False}
+    for _ in range(2):
+        assert client.post('/api/learning/merge-sort/answer', headers=student, json={'question': 1, 'choice': 1}).json() == {'correct': True}
+    profile = client.get('/api/profile', headers=student).json()
+    assert profile['lessons'] == ['merge-sort']
+    assert (profile['quizzes_solved'], profile['streak']) == (1, 1)
+    assert client.put('/api/profile', headers=student, json={'visible': True, 'display_name': 'Learner'}).status_code == 200
+    assert client.get('/api/profiles/student').json() == {
+        'display_name': 'Learner', 'lessons': ['merge-sort'], 'quizzes_solved': 1, 'streak': 1, 'challenges': 0,
+    }
+    assert client.put('/api/profile', headers=student, json={'visible': False}).status_code == 200
+    assert client.get('/api/profiles/student').status_code == 404
+    assert client.post('/api/role-requests', headers=student, json={'reason':'   short   '}).status_code == 422
+    reason = 'I want to help run practice sessions for classmates.'
+    item = client.post('/api/role-requests', headers=student, json={'reason': reason}).json()
+    assert item['reason'] == reason
+    assert client.get('/api/role-requests', headers={'X-Studio-Actor': 'student-2'}).json() == {'items': []}
+    assert client.get('/api/role-requests', headers=admin).json()['items'][0]['reason'] == reason
+
+
+def test_learning_streak_uses_consecutive_campus_dates():
+    from datetime import date
+    from app.profiles import streak
+
+    days = {date(2026, 12, 5), date(2026, 12, 4), date(2026, 12, 1)}
+    assert streak(days, date(2026, 12, 6)) == 2
+    assert streak(days, date(2026, 12, 7)) == 0
+    assert streak(days | {date(2026, 12, 6)}, date(2026, 12, 6)) == 3
+
+
+def test_python_queue_is_private_versioned_and_idempotent(client, monkeypatch):
+    from app.judge_worker import claim, finish
+
+    student = {'X-Studio-Actor': 'student'}
+    staff = {'X-Studio-Actor': 'professor'}
+    assert client.get('/api/python/challenges').status_code == 404
+    monkeypatch.setenv('STUDIO_ENABLE_PYTHON_JUDGE', 'true')
+    draft = {'title': 'Double', 'statement': 'Read an integer and print double its value.',
+             'cases': [{'stdin':'3\n','expected':'6','public':True},
+                       {'stdin':'421\n','expected':'842','public':False}]}
+    assert client.post('/api/staff/python', headers=student, json=draft).status_code == 403
+    row = client.post('/api/staff/python', headers=staff, json=draft).json()
+    url = '/api/python/challenges/' + row['id']
+    assert client.get(url).status_code == 404
+    publish = '/api/staff/python/' + row['id'] + '/publish'
+    assert client.post(publish, headers=staff, json={'revision': 0}).status_code == 409
+    assert client.post(publish, headers=staff, json={'revision': 1}).status_code == 200
+    published = client.get(url).json()
+    assert '421' not in str(published)
+    body = {'id': str(uuid4()), 'source': 'print(int(input()) * 2)', 'revision': 1}
+    route = url + '/submissions'
+    assert client.post(route, headers=student, json={**body, 'revision': 0}).status_code == 409
+    accepted = client.post(route, headers=student, json=body)
+    assert accepted.status_code == 202
+    assert accepted.json()['status'] == 'queued'
+    assert client.post(route, headers=student, json=body).json() == accepted.json()
+    assert client.post(route, headers=student, json={**body, 'source': 'print(0)'}).status_code == 409
+    job = claim()
+    assert job['cases'][1]['stdin'] == '421\n'
+    assert claim() is None
+    assert finish(job, 'accepted', 100)
+    assert not finish(job, 'time_limit', 0)
+    receipt_path = '/api/python/submissions/' + body['id']
+    assert client.get(receipt_path, headers=student).json()['score'] == 100
+    assert client.get(receipt_path, headers={'X-Studio-Actor':'student-2'}).status_code == 404
+    assert client.get('/api/profile', headers=student).json()['challenges'] == 1

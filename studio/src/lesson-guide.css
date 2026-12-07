@@ -1,7 +1,13 @@
-.lesson-contents { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; column-gap: 28px; padding-block: 13px 4px; font-size: 14px; color: var(--muted); }
-.lesson-contents div { display: flex; flex-wrap: wrap; gap: 4px 18px; }
-.lesson-contents a { display: inline-flex; align-items: center; gap: 5px; min-height: 36px; text-underline-offset: 4px; }
-.lesson-contents-title { text-decoration: none; }
+.lesson-contents { display: grid; grid-template-columns: minmax(190px, .8fr) minmax(0, 1.7fr); align-items: center; gap: 20px 32px; padding-block: 15px; border-bottom: 1px solid var(--rule); font-size: 14px; color: var(--muted); }
+.lesson-contents-intro p { max-width: 34ch; margin: 5px 0 0; font-size: 13px; line-height: 1.45; }
+.lesson-steps { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 0; margin: 0; }
+.lesson-steps li { min-width: 0; border-left: 1px solid var(--rule); padding-left: 10px; }
+.lesson-contents a { min-height: 40px; text-underline-offset: 4px; }
+.lesson-steps a { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px; color: var(--action-deep); font-size: 12px; font-weight: 650; line-height: 1.25; text-decoration: none; }
+.lesson-steps a:hover { text-decoration: underline; }
+.lesson-steps a span { color: var(--muted); font: 500 11px var(--mono); }
+.lesson-steps a svg { align-self: center; }
+.lesson-contents-title { display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
 .lesson-contents-title span { color: var(--rule); margin-inline: 3px; }
 .lesson-contents-title:hover { text-decoration: underline; }
 .lesson-guide { border-top: 1px solid var(--rule); padding-block: 56px var(--section-gap); }
@@ -32,6 +38,23 @@
 .guide-experiment p { margin-block: 8px 0; }
 @media (max-width: 750px) {
   .guide-columns, .guide-complexity dl { grid-template-columns: minmax(0, 1fr); }
-  .lesson-contents { align-items: start; flex-direction: column; }
-  .lesson-contents div { gap: 2px 14px; }
+  .lesson-contents { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .lesson-contents-intro p { max-width: none; }
 }
+@media (max-width: 480px) {
+  .lesson-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 8px; }
+  .lesson-steps li { padding-left: 7px; }
+  .lesson-steps a { font-size: 11px; }
+}
+
+.guide-links { display: flex; flex-wrap: wrap; gap: .7rem 1.5rem; margin-block: 1rem 2rem; }
+.guide-intro { max-width: 68ch; display: grid; gap: 1.45rem; margin-block-end: 2.5rem; }
+.guide-intro p { margin: .45rem 0 0; }
+.lesson-questions { border-top: 1px solid var(--rule); padding-block: 2.5rem var(--section-gap); }
+.lesson-questions h2 { font-family: var(--display); font-size: clamp(2rem, 5vw, 3.4rem); margin: 0; }
+.lesson-questions form { max-width: 70ch; padding-block: 1.25rem; border-top: 1px solid var(--rule); }
+.lesson-questions fieldset { padding: 0; margin: 0 0 .9rem; border: 0; min-width: 0; }
+.lesson-questions legend { font-weight: 650; margin-bottom: .55rem; }
+.lesson-questions legend span { display: block; font-size: .8rem; color: var(--muted); margin-bottom: .25rem; }
+.lesson-questions label { display: flex; gap: .65rem; align-items: baseline; padding-block: .33rem; }
+.question-feedback { margin: .8rem 0 0; line-height: 1.55; }

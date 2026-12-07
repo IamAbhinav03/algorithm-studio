@@ -7,6 +7,7 @@ export type LessonGuide = {
   time: [string, string]
   space: [string, string]
   tryNext: string
+  caveat: string
 }
 
 export const lessonGuides: Record<string, LessonGuide> = {
@@ -24,6 +25,7 @@ export const lessonGuides: Record<string, LessonGuide> = {
     time: ['Θ(n log n)', 'Halving produces about log₂ n levels. Each merge level touches n values in total. This implementation still splits and merges an already sorted array.'],
     space: ['Θ(n) auxiliary', 'Merging needs temporary space for values, and the recursive calls use Θ(log n) stack frames. The temporary arrays dominate.'],
     tryNext: 'Run [3, 1, 3, 1]. Follow the original-position labels to check that the two 1s and the two 3s keep their order.',
+    caveat: 'Merge sort is stable when equal values from the left half are taken first. It needs extra temporary space, which can be a trade-off when memory is tight.',
   },
   '/lessons/quicksort': {
     title: 'Quicksort',
@@ -39,6 +41,7 @@ export const lessonGuides: Record<string, LessonGuide> = {
     time: ['Θ(n log n) balanced · Θ(n²) worst', 'Each partition scans its range once. Balanced splits give log₂ n levels. A last-element pivot on sorted or all-equal input can leave a range only one item smaller, so the scans add up to n + (n − 1) + … + 1.'],
     space: ['Θ(log n) balanced · Θ(n) worst', 'Partitioning uses constant extra space. Recursive stack depth follows the split shape.'],
     tryNext: 'Run [1, 2, 3, 4, 5]. Look at the active range after each pivot to see the worst-case pattern.',
+    caveat: 'A last-element pivot is simple, but sorted and duplicate-heavy inputs can produce highly unbalanced partitions. This version is not stable.',
   },
   '/lessons/activity-selection': {
     title: 'Activity selection',
@@ -54,6 +57,7 @@ export const lessonGuides: Record<string, LessonGuide> = {
     time: ['O(n log n)', 'Sorting n bookings is the expensive part. Once they are sorted, one pass takes Θ(n) time.'],
     space: ['O(n) with the chosen bookings', 'The scan itself holds one cutoff time. The output can contain n bookings, and this visualizer sorts a copy to keep the original input available.'],
     tryNext: 'Enter 0-2, 2-4, 4-6. Predict whether the cutoff rejects any bookings.',
+    caveat: 'This rule maximizes the number of non-overlapping activities when every activity has equal value. It does not solve weighted scheduling.',
   },
   '/lessons/fractional-knapsack': {
     title: 'Fractional knapsack',
@@ -69,6 +73,7 @@ export const lessonGuides: Record<string, LessonGuide> = {
     time: ['O(n log n)', 'Sorting requires O(n log n) time in the worst case. Packing visits each item at most once.'],
     space: ['O(n) with the sorted list and output', 'The packing loop maintains a remaining capacity and total. This implementation also keeps a sorted copy and each recorded pick.'],
     tryNext: 'Set the capacity to 15. A should still go in whole. How much of B can you take, and what will the new total be?',
+    caveat: 'The ratio rule is optimal when items can be divided. For indivisible items, use a different method such as 0/1 knapsack dynamic programming.',
   },
   '/lessons/knapsack-dp': {
     title: '0/1 knapsack with dynamic programming',
@@ -84,6 +89,7 @@ export const lessonGuides: Record<string, LessonGuide> = {
     time: ['Θ(nW) for W ≥ 1', 'The table visits n rows of W + 1 capacities. This is pseudo-polynomial because W is the numeric capacity, which may be much larger than the number of bits used to write it.'],
     space: ['Θ((n + 1)(W + 1)) for the table', 'The full table lets you trace the selected items. If you only need the value, a one-row version can use O(W + 1) space with capacities visited in descending order.'],
     tryNext: 'Increase capacity to 6. Watch the final cell and check why A + C now beats A + B.',
+    caveat: 'The table size depends on the numeric capacity, so this is pseudo-polynomial. Large capacities can make the table expensive even with few items.',
   },
   '/lessons/matrix-chain': {
     title: 'Matrix-chain ordering',
@@ -99,6 +105,7 @@ export const lessonGuides: Record<string, LessonGuide> = {
     time: ['Θ(n³)', 'There are Θ(n²) intervals in a chain of n matrices. Long intervals have Θ(n) candidate splits, and each candidate uses two already-computed cells.'],
     space: ['Θ(n²) auxiliary', 'The cost and split tables each have quadratic size. Reading the final grouping can add at most O(n) recursive stack frames.'],
     tryNext: 'Use [2, 2, 2, 2]. Both groupings cost 16. Watch the table keep the first split on the tie.',
+    caveat: 'The method chooses the cheapest parenthesization for a chain of compatible matrices. It does not multiply the matrices themselves.',
   },
   '/lessons/knapsack-bnb': {
     title: '0/1 knapsack with branch and bound',
@@ -114,6 +121,7 @@ export const lessonGuides: Record<string, LessonGuide> = {
     time: ['O(n · 2ⁿ) worst case', 'There can be O(2ⁿ) include/exclude nodes. Computing one fractional bound scans up to n remaining items. Heap operations also take at most O(n) per node in this worst case.'],
     space: ['O(n · 2ⁿ) worst case here', 'Best-first search can retain exponentially many nodes. This implementation stores a path and picked indices with each waiting node, up to O(n) per node. The workbench caps its frontier and retained history.'],
     tryNext: 'Set the node budget to 1. Check the best value, then compare the proof status with a full run.',
+    caveat: 'The fractional relaxation gives a safe upper bound for nonnegative values and positive weights. A stopped search has not proved optimality unless no improving bound remains.',
   },
   '/lessons/travelling-salesperson': {
     title: 'Travelling salesperson with branch and bound',
@@ -129,5 +137,6 @@ export const lessonGuides: Record<string, LessonGuide> = {
     time: ['Factorial worst case', 'With A fixed, (n − 1)! orders remain. This implementation scans city candidates and copies paths, so a conservative time bound is O(n² · (n − 1)!). Pruning may greatly reduce the work on one input.'],
     space: ['O(n²) working space here', 'Depth-first search uses O(n) recursive levels. This implementation copies a growing route at each level. The cost matrix is also size n², and retained replay records have a separate limit.'],
     tryNext: 'Switch to Summary, then lower the node budget. Compare the best route and proof status with the detailed run.',
+    caveat: 'This lower bound assumes a complete, symmetric graph with finite nonnegative edge costs. A budget-limited search may return a route without proving it is cheapest.',
   },
 }

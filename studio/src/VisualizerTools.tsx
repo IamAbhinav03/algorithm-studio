@@ -84,6 +84,7 @@ export function VisualizerTools() {
 
   return (
     <div className="visualizer-toolbar">
+      <span className="visualizer-stage">02 · Interactive visualizer</span>
       <button type="button" ref={button} onClick={() => void toggle()}>
         {expanded ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
         {expanded ? 'Exit full screen' : 'Full screen'}
